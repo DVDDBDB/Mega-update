@@ -438,6 +438,16 @@ async def create_followup(body: FollowupIn, user: dict = Depends(require("crm", 
     await log(user, "create", "crm", f"Logged follow-up for {lead.get('customer_name')}", lead.get("lead_no"))
     if upd.get("status") == "Converted":
         await close_on_convert(user, body.lead_id)
+        return clean(doc)
+    # the next activity is booked straight away so nothing is forgotten
+    if body.next_date and body.status != "Scheduled":
+        nxt = {
+            **doc, "id": new_id(), "date": body.next_date, "time": body.time or "10:00",
+            "remarks": f"Planned: {body.next_action or 'Follow-up'}", "next_date": "",
+            "next_action": "", "status": "Scheduled", "created_at": now_iso(),
+        }
+        await db.followups.insert_one(dict(nxt))
+        doc["next_followup_id"] = nxt["id"]
     return clean(doc)
 
 
@@ -467,6 +477,47 @@ async def delete_followup(fid: str, user: dict = Depends(require("crm", "edit"))
 
 
 # ---------------- Customers ----------------
+class CustomerIn(BaseModel):
+    customer_name: str
+    company: Optional[str] = ""
+    phone: str
+    alt_phone: Optional[str] = ""
+    email: Optional[str] = ""
+    gstin: Optional[str] = ""
+    city: Optional[str] = ""
+    state: Optional[str] = ""
+    address: Optional[str] = ""
+    product: Optional[str] = ""
+    notes: Optional[str] = ""
+    assigned_to: Optional[str] = ""
+
+
+@router.post("/customers")
+async def create_customer(body: CustomerIn, user: dict = Depends(require("customers", "add"))):
+    """Adds a customer straight into the customer list, without a lead first."""
+    assignee = None
+    if body.assigned_to:
+        assignee = await db.users.find_one({"id": body.assigned_to}, {"_id": 0})
+    doc = body.model_dump()
+    doc.update({
+        "id": new_id(), "lead_no": await next_number("lead"),
+        "customer_no": await next_number("customer"),
+        "is_customer": True, "status": "Converted", "source": "Direct",
+        "inquiry": body.notes or "", "value": 0,
+        "assigned_to": assignee["id"] if assignee else user["id"],
+        "assigned_to_name": assignee["name"] if assignee else user["name"],
+        "created_by": user["id"], "created_by_name": user["name"],
+        "created_at": now_iso(), "updated_at": now_iso(),
+        "customer_since": now_iso(), "converted_at": now_iso(),
+        "attachments": [], "assignment_history": [],
+    })
+    await db.leads.insert_one(dict(doc))
+    await log(user, "create", "customers",
+              f"Added customer {body.customer_name}"
+              + (f" ({body.company})" if body.company else ""), doc["customer_no"])
+    return clean(doc)
+
+
 @router.get("/customers")
 async def list_customers(user: dict = Depends(require("customers", "view")),
                          q: Optional[str] = None, page: int = 1, limit: int = 50):

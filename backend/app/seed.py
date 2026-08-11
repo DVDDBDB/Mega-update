@@ -91,10 +91,14 @@ DEFAULT_SETTINGS = {
         "purchase_order": {"prefix": "PO", "padding": 4},
         "payment": {"prefix": "PAY", "padding": 4},
         "stock": {"prefix": "STK", "padding": 4},
+        "audit": {"prefix": "AUD", "padding": 4},
+        "demo": {"prefix": "DEMO", "padding": 4},
+        "expense": {"prefix": "EXP", "padding": 4},
     },
     "notifications": {
         "followup_due": True, "overdue_followup": True, "lead_assigned": True,
         "payment_received": True, "low_stock": True, "invoice_overdue": True,
+        "director_emails": [],
     },
     "branding": {"accent": "amber", "default_theme": "light"},
 }
@@ -117,9 +121,10 @@ DEFAULT_ROLES = [
          "invoices": ["view", "add", "edit", "export", "email"],
          "purchase_orders": ["view", "add", "edit", "export", "email"],
          "inventory": ["view"],
+         "demos": ["view", "add", "edit", "export", "email"],
      }},
     {"key": "telecaller", "name": "Telecaller", "system": True, "description": "Can only create leads in CRM and assign them to a salesperson.",
-     "permissions": {"dashboard": ["view"], "crm": ["view", "add", "edit", "assign"]}},
+     "permissions": {"dashboard": ["view"], "crm": ["view", "add", "edit", "assign"], "demos": ["view"]}},
     {"key": "accountant", "name": "Accountant", "system": True, "description": "Books, receivables and physical stock audits.",
      "permissions": {
          "dashboard": ["view"],
@@ -130,6 +135,7 @@ DEFAULT_ROLES = [
          "purchase_orders": ["view", "export", "email"],
          "inventory": ["view", "add", "edit", "export"],
          "stock_audit": ["view", "add", "edit", "export"],
+         "demos": ["view", "export"],
      }},
     {"key": "staff", "name": "Other Staff", "system": False, "description": "General staff with read access to operational modules.",
      "permissions": {"dashboard": ["view"], "crm": ["view"], "customers": ["view"], "inventory": ["view", "add", "edit"]}},
@@ -183,6 +189,11 @@ async def seed():
 
     for r in DEFAULT_ROLES:
         await db.roles.update_one({"key": r["key"]}, {"$setOnInsert": r}, upsert=True)
+        existing = await db.roles.find_one({"key": r["key"]}, {"_id": 0, "permissions": 1})
+        missing = {f"permissions.{m}": a for m, a in r["permissions"].items()
+                   if m not in (existing.get("permissions") or {})}
+        if missing:
+            await db.roles.update_one({"key": r["key"]}, {"$set": missing})
 
     admin = await db.users.find_one({"email": ADMIN_EMAIL})
     if not admin:

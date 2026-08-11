@@ -2,7 +2,7 @@ import React from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, UserCheck, FileText, FileCheck2, ReceiptIndianRupee,
-  Truck, Boxes, BarChart3, UserCog, Settings, LogOut, User, X, ShieldCheck, Wallet,
+  Truck, Boxes, BarChart3, UserCog, Settings, LogOut, User, X, ShieldCheck, Wallet, GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -19,6 +19,7 @@ const MAIN = [
   { to: "/app/receivables", label: "Receivables", icon: Wallet, module: "invoices" },
   { to: "/app/purchase-orders", label: "Purchase Orders", icon: Truck, module: "purchase_orders" },
   { to: "/app/inventory", label: "Inventory", icon: Boxes, module: "inventory" },
+  { to: "/app/demos", label: "Demos & Training", icon: GraduationCap, module: "demos" },
 ];
 
 const ADMIN = [

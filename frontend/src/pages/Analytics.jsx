@@ -63,6 +63,7 @@ export default function Analytics() {
   const [employee, setEmployee] = useState("all");
   const [source, setSource] = useState("all");
   const [staff, setStaff] = useState([]);
+  const [demos, setDemos] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -72,6 +73,8 @@ export default function Analytics() {
         params: { date_from: f || undefined, date_to: t || undefined, employee, source },
       });
       setData(data);
+      api.get("/demos/analytics/team", { params: { date_from: f || undefined, date_to: t || undefined } })
+        .then((r) => setDemos(r.data)).catch(() => {});
     } finally { setLoading(false); }
   }, [range, custom, employee, source]);
 
@@ -106,6 +109,19 @@ export default function Analytics() {
     { label: "Lead to Quotation", value: k.lead_to_quotation },
     { label: "Quotation to Invoice", value: k.quotation_to_invoice },
     { label: "Overall Lead to Invoice", value: k.lead_to_invoice },
+  ];
+
+  const demoColumns = [
+    { key: "name", label: "Team member", render: (r) => <span className="text-sm font-semibold">{r.name}</span> },
+    { key: "demos", label: "Sessions", align: "right", render: (r) => <span className="num">{r.demos}</span> },
+    { key: "completed", label: "Delivered", align: "right", render: (r) => <span className="num text-success">{r.completed}</span> },
+    { key: "days", label: "Field days", align: "right", render: (r) => <span className="num">{r.days}</span> },
+    { key: "avg_rating", label: "Avg rating", align: "right", render: (r) => <span className="num font-semibold text-primary">{r.avg_rating || "\u2014"}</span> },
+    { key: "converted", label: "Converted", align: "right", render: (r) => <span className="num">{r.converted}</span>, hideMobile: true },
+    { key: "conversion", label: "Conv %", align: "right", render: (r) => <span className="num font-semibold">{r.conversion}%</span> },
+    { key: "cancelled", label: "Cancelled", align: "right", render: (r) => <span className="num text-destructive">{r.cancelled}</span>, hideMobile: true },
+    { key: "expense", label: "Spend", align: "right", render: (r) => <span className="num">{money(r.expense, true)}</span> },
+    { key: "cost_per_demo", label: "Per session", align: "right", render: (r) => <span className="num">{money(r.cost_per_demo, true)}</span>, hideMobile: true },
   ];
 
   const perfColumns = [
@@ -342,6 +358,23 @@ export default function Analytics() {
         <CardContent>
           <DataTable columns={perfColumns} rows={data.performance}
             empty={<EmptyState title="No staff data" description="Add staff members to compare their performance." />} />
+        </CardContent>
+      </Card>
+
+      {/* Demo & training productivity */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="font-display text-base">Demo &amp; training productivity</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {demos
+              ? `${demos.totals.completed} of ${demos.totals.demos} session(s) delivered \u00b7 ${demos.totals.days} day(s) in the field \u00b7 average customer rating ${demos.totals.avg_rating || "\u2014"}/5 \u00b7 ${money(demos.totals.expense, true)} spent \u00b7 ${demos.totals.conversion}% converted`
+              : "Loading the demo numbers..."}
+          </p>
+        </CardHeader>
+        <CardContent>
+          <DataTable columns={demoColumns} rows={demos?.team || []}
+            empty={<EmptyState title="No demos yet"
+              description="Once your team runs a demo or training, their productivity shows up here." />} />
         </CardContent>
       </Card>
     </div>

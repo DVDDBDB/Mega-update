@@ -12,12 +12,14 @@ const TONES = {
   neutral: "bg-muted text-muted-foreground",
 };
 
-export const StatCard = ({ label, value, icon = "Circle", tone = "neutral", currency, hint, onClick, index = 0 }) => {
+export const StatCard = ({ label, value, icon = "Circle", tone = "neutral", currency, hint, onClick, index = 0, testId }) => {
   const Icon = Icons[icon] || Icons.Circle;
+  const slug = testId || `stat-${String(label).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <button
       type="button"
       onClick={onClick}
+      data-testid={slug}
       style={{ animationDelay: `${Math.min(index, 10) * 35}ms` }}
       className={cn(
         "animate-fade-up group flex w-full flex-col items-start gap-3 rounded-xl border border-border bg-card p-4 text-left shadow-xs",
@@ -31,7 +33,7 @@ export const StatCard = ({ label, value, icon = "Circle", tone = "neutral", curr
           <Icon className="h-4 w-4" />
         </span>
       </div>
-      <div className="num text-2xl font-bold leading-none text-foreground">
+      <div className="num text-2xl font-bold leading-none text-foreground" data-testid={`${slug}-value`}>
         {currency ? money(value, true) : Number(value || 0).toLocaleString("en-IN")}
       </div>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}

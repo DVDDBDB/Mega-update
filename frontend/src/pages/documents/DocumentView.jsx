@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ArrowRightLeft, IndianRupee, Loader2, Mail, Pencil, Printer, ShieldCheck,
+  ArrowRightLeft, IndianRupee, Loader2, Mail, Pencil, Printer, ShieldCheck, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { fdate, fdatetime, money } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Separator } from "@/components/ui/separator";
@@ -66,7 +66,7 @@ export const DocumentView = ({ kind, docId, open, onOpenChange, onChanged, onEdi
         ) : (
           <div className="flex min-h-full flex-col">
             {/* Action bar */}
-            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-5 py-3 pr-14 backdrop-blur print:hidden">
+            <div className="sticky top-0 z-40 flex flex-wrap items-center gap-2 border-b border-border bg-background/95 px-5 py-3 backdrop-blur print:hidden">
               <div className="mr-auto">
                 <p className="num font-display text-lg font-bold">{doc.number}</p>
                 <p className="text-xs text-muted-foreground">{cfg.singular} . {fdate(doc.date)}</p>
@@ -94,6 +94,11 @@ export const DocumentView = ({ kind, docId, open, onOpenChange, onChanged, onEdi
                   <IndianRupee className="h-3.5 w-3.5" /> Record payment
                 </Button>
               )}
+              <SheetClose asChild>
+                <Button size="sm" variant="ghost" data-testid="doc-close" title="Close">
+                  <X className="h-4 w-4" /> Close
+                </Button>
+              </SheetClose>
             </div>
 
             {/* Printable document */}

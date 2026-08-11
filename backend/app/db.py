@@ -28,3 +28,6 @@ async def ensure_indexes():
         await db[c].create_index("assigned_to")
     await db.products.create_index("sku")
     await db.activity_logs.create_index("created_at")
+    await db.demos.create_index("feedback_token")
+    await db.demo_expenses.create_index("demo_id")
+    await db.demo_bills.create_index("expires_at", expireAfterSeconds=0)

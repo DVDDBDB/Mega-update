@@ -94,14 +94,7 @@ export const LeadDetail = ({ leadId, open, onOpenChange, onChanged, onEdit }) =>
     if (!fu.remarks.trim()) return toast.error("Please add a short remark.");
     setSaving(true);
     try {
-      await api.post("/followups", { ...fu, lead_id: leadId });
-      if (fu.next_date) {
-        await api.post("/followups", {
-          lead_id: leadId, date: fu.next_date, time: fu.time,
-          remarks: `Scheduled: ${fu.next_action}`, next_date: "", next_action: "",
-          status: "Scheduled",
-        });
-      }
+      await api.post("/followups", { ...fu, status: "Completed", lead_id: leadId });
       toast.success("Follow-up saved" + (fu.next_date ? " and next one scheduled" : ""));
       setFu({ ...fu, remarks: "" });
       await load(true);
@@ -203,6 +196,12 @@ export const LeadDetail = ({ leadId, open, onOpenChange, onChanged, onEdit }) =>
 
               {/* Overview */}
               <TabsContent value="overview" className="m-0 space-y-5 px-6 py-5">
+                {lead.last_demo_note && (
+                  <div className="rounded-xl border border-success/40 bg-success-soft px-4 py-3" data-testid="lead-demo-note">
+                    <p className="text-xs font-bold uppercase tracking-wider text-success">Demo / training done</p>
+                    <p className="mt-0.5 text-sm">{lead.last_demo_note}</p>
+                  </div>
+                )}
                 <div className="grid gap-x-6 sm:grid-cols-2">
                   <InfoRow icon={Phone} label="Contact number" value={lead.phone} />
                   <InfoRow icon={Phone} label="Alternate number" value={lead.alt_phone} />
@@ -269,14 +268,6 @@ export const LeadDetail = ({ leadId, open, onOpenChange, onChanged, onEdit }) =>
                         <Select value={fu.next_action} onValueChange={(v) => setFu({ ...fu, next_action: v })}>
                           <SelectTrigger><SelectValue /></SelectTrigger>
                           <SelectContent>{ACTIONS.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}</SelectContent>
-                        </Select>
-                      </Field>
-                      <Field label="Follow-up status">
-                        <Select value={fu.status} onValueChange={(v) => setFu({ ...fu, status: v })}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            {["Completed", "Scheduled", "Missed"].map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
-                          </SelectContent>
                         </Select>
                       </Field>
                       <Field label="Move lead to">

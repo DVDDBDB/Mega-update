@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Download, Search, UserCheck } from "lucide-react";
+import { Download, Search, UserCheck, UserPlus } from "lucide-react";
 import { api } from "@/lib/api";
 import { downloadCSV, fdate, money } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
@@ -11,6 +11,7 @@ import { UserAvatar } from "@/components/common/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LeadDetail } from "./crm/LeadDetail";
+import { CustomerForm } from "./CustomerForm";
 import { toast } from "sonner";
 
 export default function Customers() {
@@ -18,6 +19,7 @@ export default function Customers() {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
   const [loading, setLoading] = useState(true);
+  const [formOpen, setFormOpen] = useState(false);
   const [detailId, setDetailId] = useState(null);
 
   const load = useCallback(async () => {
@@ -58,16 +60,25 @@ export default function Customers() {
         icon={UserCheck}
         title="Customers"
         subtitle="Leads automatically move here once their first invoice is created."
-        actions={can("customers", "export") && rows.length > 0 && (
-          <Button variant="outline" onClick={() => {
-            downloadCSV(rows.map((r) => ({
-              "Customer ID": r.customer_no || r.lead_no, Name: r.customer_name, Company: r.company,
-              Phone: r.phone, Email: r.email, City: r.city, Owner: r.assigned_to_name, Billed: r.invoice_total,
-            })), "customers.csv");
-            toast.success("Customers exported");
-          }}>
-            <Download className="h-4 w-4" /> Export
-          </Button>
+        actions={(
+          <div className="flex flex-wrap gap-2">
+            {can("customers", "export") && rows.length > 0 && (
+              <Button variant="outline" onClick={() => {
+                downloadCSV(rows.map((r) => ({
+                  "Customer ID": r.customer_no || r.lead_no, Name: r.customer_name, Company: r.company,
+                  Phone: r.phone, Email: r.email, City: r.city, Owner: r.assigned_to_name, Billed: r.invoice_total,
+                })), "customers.csv");
+                toast.success("Customers exported");
+              }}>
+                <Download className="h-4 w-4" /> Export
+              </Button>
+            )}
+            {can("customers", "add") && (
+              <Button onClick={() => setFormOpen(true)} data-testid="new-customer-btn">
+                <UserPlus className="h-4 w-4" /> Add customer
+              </Button>
+            )}
+          </div>
         )}
       />
 
@@ -87,6 +98,7 @@ export default function Customers() {
       )}
 
       <LeadDetail leadId={detailId} open={!!detailId} onOpenChange={(v) => !v && setDetailId(null)} onChanged={load} />
+      <CustomerForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} />
     </div>
   );
 }

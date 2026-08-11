@@ -52,10 +52,10 @@ def _parse(text: str) -> dict:
     return json.loads(t[start:end + 1])
 
 
-async def read_supplier_bill(raw: bytes, filename: str, content_type: str) -> dict:
+async def _ask(raw: bytes, filename: str, content_type: str, prompt: str, persona: str) -> dict:
     key = os.environ.get("EMERGENT_LLM_KEY")
     if not key:
-        raise RuntimeError("Invoice reading is not configured on this server.")
+        raise RuntimeError("Document reading is not configured on this server.")
     suffix = EXT.get((content_type or "").lower()) or os.path.splitext(filename or "")[1] or ".png"
     path = None
     try:
@@ -63,16 +63,49 @@ async def read_supplier_bill(raw: bytes, filename: str, content_type: str) -> di
             fh.write(raw)
             path = fh.name
         chat = LlmChat(
-            api_key=key, session_id=f"bill-{os.path.basename(path)}",
-            system_message="You are a precise accounts-payable data entry assistant.",
+            api_key=key, session_id=f"bill-{os.path.basename(path)}", system_message=persona,
         ).with_model(*MODEL)
         mime = content_type or ("application/pdf" if suffix == ".pdf" else "image/png")
         reply = await chat.send_message(UserMessage(
-            text=PROMPT, file_contents=[FileContentWithMimeType(file_path=path, mime_type=mime)]))
+            text=prompt, file_contents=[FileContentWithMimeType(file_path=path, mime_type=mime)]))
         return _parse(reply if isinstance(reply, str) else str(reply))
     finally:
         if path and os.path.exists(path):
             os.unlink(path)
+
+
+async def read_supplier_bill(raw: bytes, filename: str, content_type: str) -> dict:
+    return await _ask(raw, filename, content_type, PROMPT,
+                      "You are a precise accounts-payable data entry assistant.")
+
+
+EXPENSE_PROMPT = """You are reading a travel or stay bill submitted by a sales engineer after a
+customer demo or training visit (Indian company). Reply with ONLY a JSON object, no prose, no fences.
+
+{
+  "category": "Train tickets | Flight tickets | Bus / taxi | Accommodation | Food | Local travel | Material | Other",
+  "vendor": "",
+  "date": "YYYY-MM-DD",
+  "reference": "ticket / PNR / bill number",
+  "description": "short line such as Ahmedabad to Pune, 2 nights, 3 guests",
+  "total": 0,
+  "tax": 0,
+  "currency": "INR"
+}
+
+Rules:
+- "total" is the final amount actually paid, including taxes.
+- "tax" is the GST amount if it is printed, otherwise 0.
+- For a train or flight ticket put the journey in "description" and the PNR in "reference".
+- For a hotel put the number of nights and guests in "description".
+- Use 0 for missing numbers and "" for missing text. Never invent an amount.
+"""
+
+
+async def read_expense_bill(raw: bytes, filename: str, content_type: str) -> dict:
+    """Reads a travel / stay bill for a demo expense claim."""
+    return await _ask(raw, filename, content_type, EXPENSE_PROMPT,
+                      "You are a precise expense-claim data entry assistant.")
 
 
 def similar(a: str, b: str) -> float:

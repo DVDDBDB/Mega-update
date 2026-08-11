@@ -1,0 +1,49 @@
+{
+  "summary": "Frontend-only end-to-end testing completed for the new demos/training workflows. KPI calculations, lead-based training creation and completion, CRM stamping, period-based expense reporting/CSV, admin override audit trail, OCR bill storage, public feedback, role visibility, and productivity analytics passed. One role-gating UI defect remains: Telecaller can open the Add expense form even though submission is rejected by the backend.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "DemoExpenses role gating",
+        "issue": "Telecaller sees and can open Add expense, Scan bill, and Save expense controls. Submitting displays 'You do not have permission to edit demos.' This violates the requirement that Telecaller have no action buttons and exposes a non-functional workflow.",
+        "selector": "[data-testid='add-expense-btn'], [data-testid='scan-bill-input'], [data-testid='exp-save']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Analytics",
+        "issues": [
+          "Eight Recharts console warnings reported width(-1)/height(-1) while Analytics initialized, indicating ResponsiveContainer mounts before receiving valid dimensions. The charts did eventually render."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_3.json"
+  ],
+  "action_items": [
+    "Gate DemoExpenses creation controls and the add-expense dialog with can('demos', 'edit') so Telecaller retains read-only access without dead action controls.",
+    "Prevent Recharts ResponsiveContainer from mounting until its parent has valid dimensions, or give chart wrappers an explicit minimum width/height."
+  ],
+  "critical_code_review_comments": [
+    "DemoExpenses only reads isAdmin and renders add-expense-btn unconditionally; unlike DemoDetail's scheduling controls, it never checks can('demos', 'edit'). The backend correctly returns 403, but the frontend exposes the entire unauthorized form."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_3.json"
+  ],
+  "success_rate": {
+    "backend": "not tested (frontend-only request)",
+    "frontend": "96%"
+  },
+  "seed_data_creation": "Created DEMO-0007, a Training for CRM lead Activity Lead 135126, confirmed and completed it with planned/actual travel dates, Custom Foam Insert Set, attendee, summary, and Follow-up required outcome. This produced the CRM demo note and completed follow-up. Admin then corrected status/date/performance/outcome/days/summary with an audited reason. Submitted public 5/5 feedback and created pending OCR expense EXPE-0007 for Rs. 4,248 with a stored demo_hotel_bill.png image.",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "Admin, Sales, and Telecaller credentials were read from /app/memory/test_credentials.md and worked.",
+  "context_for_next_testing_agent": "Verified DEMO-0007 end to end: lead grouping and row stamp, confirm, completion travel/product chip remove-add, CRM note/follow-up, admin edit persistence/timeline, OCR bill scan/view, and fresh-context public feedback. Expense report month vs everything changed from Rs.125 to Rs.15,173 before EXPE-0007; all split tables and CSV passed. Sales had no admin-edit. Telecaller list populated and had no schedule/confirm/reschedule/complete/cancel/admin-edit controls, but add-expense-btn remained visible and reproduced a permission-error toast. Analytics productivity table was populated. Record activity, Add customer, and Directors notify list were intentionally not re-run because the handoff explicitly marked them previously passed and not needing re-run.",
+  "rca_of_the_issue": "Reproduction: log in as nikhil.tele@megatronixvision.com, open Demos & Training, open any row, select Expenses, and click Add expense. The complete edit form appears; entering an amount and saving returns 'You do not have permission to edit demos.' Root cause: DemoExpenses renders add-expense-btn and its dialog without consulting useAuth().can('demos', 'edit'); backend authorization remains correct. Mitigation: pass/read can and conditionally render all expense mutation controls for users with edit permission only."
+}

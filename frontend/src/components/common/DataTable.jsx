@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 /** Responsive table: real table on md+, stacked cards on mobile. */
-export const DataTable = ({ columns, rows, onRowClick, rowKey = "id", empty, mobileTitle, className, rowClassName }) => {
+export const DataTable = ({ columns, rows, onRowClick, rowKey = "id", empty, mobileTitle, className, rowClassName, rowTestId }) => {
   if (!rows?.length) return empty || null;
   return (
     <div className={cn("w-full", className)}>
@@ -29,6 +29,7 @@ export const DataTable = ({ columns, rows, onRowClick, rowKey = "id", empty, mob
               {rows.map((r, i) => (
                 <tr
                   key={r[rowKey] || i}
+                  data-testid={rowTestId?.(r)}
                   onClick={onRowClick ? () => onRowClick(r) : undefined}
                   className={cn(
                     "border-b border-border/70 last:border-0 transition-colors",
@@ -52,6 +53,7 @@ export const DataTable = ({ columns, rows, onRowClick, rowKey = "id", empty, mob
         {rows.map((r, i) => (
           <div
             key={r[rowKey] || i}
+            data-testid={rowTestId ? `${rowTestId(r)}-mobile` : undefined}
             onClick={onRowClick ? () => onRowClick(r) : undefined}
             className={cn(
               "flex flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-xs",

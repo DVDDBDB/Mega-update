@@ -135,8 +135,12 @@ export default function Inventory() {
     setMoveOpen(true);
   };
 
-  const posForProduct = openPos.filter((p) =>
-    p.items?.some((i) => i.product_id === form.product_id && i.pending_qty > 0));
+  const selectedName = (rows.find((r) => r.product_id === form.product_id)?.product_name || "").trim().toLowerCase();
+  const posForProduct = openPos.filter((p) => p.items?.some((i) => {
+    if (i.pending_qty <= 0) return false;
+    if (i.product_id) return i.product_id === form.product_id;
+    return !!selectedName && (i.name || "").trim().toLowerCase() === selectedName;
+  }));
 
   const submitMove = async (e) => {
     e.preventDefault();
@@ -342,7 +346,7 @@ export default function Inventory() {
 
       <Tabs defaultValue="stock">
         <div className="scroll-slim -mx-1 max-w-full overflow-x-auto px-1">
-          <TabsList>
+          <TabsList className="w-max">
           <TabsTrigger value="stock" data-testid="tab-stock">Stock</TabsTrigger>
           <TabsTrigger value="reorder" data-testid="tab-reorder">
             Reorder

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AlarmClock, CalendarCheck2, CalendarClock, CalendarDays, Download, Filter,
-  Plus, Search, Users, X, CheckCircle2, KanbanSquare, Upload, UserCog, ListFilter,
+  Plus, Search, Users, X, CheckCircle2, KanbanSquare, Upload, UserCog, ListFilter, CalendarPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LeadForm } from "./LeadForm";
+import { RecordActivityDialog } from "./RecordActivityDialog";
 import { LeadDetail } from "./LeadDetail";
 import { PipelineBoard } from "./PipelineBoard";
 import { ImportLeadsDialog } from "./ImportLeadsDialog";
@@ -63,6 +64,7 @@ export default function CRM() {
   const [summary, setSummary] = useState({});
 
   const [selected, setSelected] = useState([]);
+  const [activityLead, setActivityLead] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
 
@@ -144,6 +146,15 @@ export default function CRM() {
     ...(isAdmin ? [{ key: "assigned", label: "Owner", render: (r) => <span className="text-sm">{r.assigned_to_name || "Unassigned"}</span> }] : []),
     { key: "value", label: "Value", align: "right", render: (r) => <span className="num text-sm font-semibold">{money(r.value)}</span> },
     { key: "created", label: "Created", align: "right", render: (r) => <span className="text-xs text-muted-foreground">{relative(r.created_at)}</span>, hideMobile: true },
+    ...(can("crm", "edit") ? [{
+      key: "activity", label: "", align: "right",
+      render: (r) => (
+        <Button size="sm" variant="soft" data-testid={`record-activity-${r.lead_no}`}
+          onClick={(e) => { e.stopPropagation(); setActivityLead(r); }}>
+          <CalendarPlus className="h-3.5 w-3.5" /> Record activity
+        </Button>
+      ),
+    }] : []),
   ], [isAdmin, selected, can]);
 
   const bulkApply = async (patch) => {
@@ -333,6 +344,11 @@ export default function CRM() {
       </Tabs>
 
       <LeadForm open={formOpen} onOpenChange={setFormOpen} lead={editing} onSaved={loadLeads} />
+      {activityLead && (
+        <RecordActivityDialog lead={activityLead} open={!!activityLead}
+          onOpenChange={(v) => !v && setActivityLead(null)}
+          onSaved={() => { loadLeads(); loadFollowups(); }} />
+      )}
       <ImportLeadsDialog open={importOpen} onOpenChange={setImportOpen} onImported={loadLeads} />
 
       {/* Bulk action bar */}

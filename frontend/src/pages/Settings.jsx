@@ -254,6 +254,27 @@ export default function Settings() {
               <SaveBtn onClick={() => save({ email: s.email }, "CC rules saved")} />
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="font-display text-base">Directors notify list</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                These addresses are copied whenever a demo or training is rescheduled, so the directors
+                always know about a date change. Separate multiple emails with a comma.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Field label="Director email addresses">
+                <Input data-testid="director-emails"
+                  value={((s.notifications?.director_emails) || []).join(", ")}
+                  onChange={(e) => upd("notifications", "director_emails",
+                    e.target.value.split(",").map((x) => x.trim()).filter(Boolean))}
+                  placeholder="director1@megatronixvision.com, director2@megatronixvision.com" />
+              </Field>
+              <SaveBtn onClick={() => save({ notifications: s.notifications }, "Directors notify list saved")}
+                testId="save-directors" />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* TEMPLATES */}

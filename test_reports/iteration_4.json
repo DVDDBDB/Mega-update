@@ -1,0 +1,63 @@
+{
+  "summary": "Frontend follow-up verified the four KPI/value test IDs, Demos CSV, full-catalogue completion picker, admin override persistence/timeline, sticky invoice close, and product-specific PO stock receipt. Five requested fixes/regressions pass. Completion data saves correctly but the detail Session tab does not display products actually demonstrated, and the requested data-testid sweep found multiple remaining uninstrumented controls.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "DemoDetail Session tab",
+        "issue": "After completing a demo with only Falcon Mini M3 Inspection Drone as the demonstrated product, the completion response persisted that exact list, but the Session tab displayed no Products actually demonstrated field at all. Users cannot verify what was actually shown from the saved detail page.",
+        "selector": "[data-testid='dd-tab-session']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Demos & Training test instrumentation",
+        "issue": "The data-testid sweep found uninstrumented user controls: the clickable DataTable row itself and empty-state Schedule button; schedule contact phone, mode, selected-product remove, Cancel and dialog Close; confirm/reschedule days and travel dates, Back and Close; cancel Back and Close; completion attendee designation/email, Back and Close; admin company/contact person/contact email/mode/planned days/attendee designation/attendee email/agenda/Cancel/Close; expense delete, ticket reference, GST, Cancel/Close and bill-viewer link/Close. Radix SelectItem options throughout the module also have no individual test IDs. The child demo-row-<number> ID is rendered twice in the DOM rather than identifying the clickable row uniquely.",
+        "selector": "[data-testid^='demo-row-'], dialog button:not([data-testid]), dialog input:not([data-testid]), dialog textarea:not([data-testid])",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Complete demo with changed demonstrated-product list",
+        "issue": "The API-backed completion saves the exact changed product list, but the detail UI omits products_demonstrated, so the required saved-detail verification fails at the presentation layer.",
+        "affected_selectors": [
+          "[data-testid='comp-add-product']",
+          "[data-testid^='comp-product-remove-']",
+          "[data-testid='dd-tab-session']"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_4.json",
+    "/app/test_reports/cleanup_iteration_4.py"
+  ],
+  "action_items": [
+    "Render demo.products_demonstrated in the completed Session detail view, with a stable data-testid, so users can distinguish actual products from planned products.",
+    "Add data-testid attributes to the grouped missing controls reported by the sweep, especially the actual clickable demo row, dialog navigation/close controls, and unlabeled form fields.",
+    "Make demo row test IDs unique; currently demo-row-<number> resolves twice because responsive table renderings duplicate the child marker."
+  ],
+  "critical_code_review_comments": [
+    "DemoDetail.jsx lines 287-327 render performance, outcome, duration, attendees, summary and feedback for completed sessions but never render demo.products_demonstrated; this directly causes the saved-detail failure.",
+    "DemoDetail.jsx is 724 lines, above the 700-line review limit. Split action dialogs, completion form, admin override and session detail into focused components while adding their missing test IDs.",
+    "Demos.jsx puts demo-row-<number> on a child cell while DataTable produces responsive duplicate representations. Put a unique test ID on the actual clickable row or distinguish desktop/mobile IDs."
+  ],
+  "updated_files": [
+    "/app/test_reports/cleanup_iteration_4.py",
+    "/app/test_reports/iteration_4.json"
+  ],
+  "success_rate": {
+    "backend": "not tested (frontend-only request; prior 12/12 suite accepted)",
+    "frontend": "88%"
+  },
+  "seed_data_creation": "Created DEMO-0011 for CRM lead Vikram Singh with one planned product, confirmed/completed it with one unplanned demonstrated product, and exercised admin correction. Booked one Field Tripod Mount against PO-0001. Cleanup removed DEMO-0011 and its follow-up/outbox/log artifacts, restored the CRM demo stamp, deleted the stock movement, restored inventory quantity to 6, and restored PO-0001 received quantity/status to 0/Draft.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Admin credentials were read from /app/memory/test_credentials.md and worked.",
+  "context_for_next_testing_agent": "Passed: KPI cards and numeric -value IDs; demos.csv download; CRM-lead scheduling with exactly one planned product; completion picker exposed 11 other catalogue products; unplanned add/planned remove persisted exactly; admin phone/planned/actual/team controls and reload/timeline persistence; invoice doc-close after deep sheet scroll; move-po exact eligible set PO-0001/PO-0002 for OTH-TP1 and PO received_qty/status update; expense report period/custom tabs and CSV. Do not report the accepted Recharts warning. Test data was cleaned.",
+  "rca_of_the_issue": "Reproduction: complete a demo after replacing the planned product with an unplanned catalogue product, then open the Session tab. The POST /api/demos/{id}/complete response contains the exact products_demonstrated list, but the Session JSX has no row/chips for that field. Test-ID gaps are direct omissions in DemoForm, DemoDetail and DemoExpenses; duplicate demo-row IDs result from placing the marker inside responsive DataTable output rather than on a unique interactive row."
+}

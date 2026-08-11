@@ -83,6 +83,65 @@ Real backend: FastAPI + MongoDB + JWT + bcrypt. Frontend: React, Tailwind, shadc
     icons served. Android/desktop Chrome shows "Install app"; iOS uses Share -> Add to Home Screen.
     An APK can be generated for free from the deployed URL with pwabuilder.com if a store build is needed.
 
+## Demos, trainings and CRM activity (v5 — June 2026)
+30. **CRM follow-up simplified** — the "Follow-up status" dropdown is gone; a logged follow-up is
+    always "Completed" and the backend (`create_followup`) now books the next scheduled follow-up
+    itself when a next date is given.
+31. **Record activity** — a button on every lead row (`RecordActivityDialog`) captures what happened,
+    the next activity and the follow-up date without opening the lead.
+32. **Add customer directly** — `POST /api/customers` + `CustomerForm`, creating a customer with a
+    customer number that never appears in the leads list.
+33. **Demos & Training module** — `/api/demos`. Book against a **customer or a CRM lead**
+    (`GET /api/demos/contacts` lists both, grouped). Flow: Proposed → Confirmed → Rescheduled →
+    Completed → Feedback Received / Cancelled. Emails: proposed dates on creation, confirmation on
+    confirm, reschedule notice to the customer **cc the directors** (Admin Settings → Email →
+    Directors notify list), and a one-tap rating link on completion. Emails queue in the in-app
+    Outbox until SMTP credentials are filled in.
+34. **Completion capture** — attendees, actual days, **confirmed travel dates**, products actually
+    demonstrated, summary, performance and next outcome. Completing a visit stamps the CRM record:
+    a completed follow-up plus `lead.last_demo_note` ("Demo completed on <date> (DEMO-xxxx)…"),
+    shown as a green panel on the lead. Outcome "Converted" also converts the lead.
+35. **Public feedback** — `/feedback/:token` (no login) with star ratings and comments;
+    `GET/POST /api/public/demo-feedback/{token}`, one submission per link, admins notified.
+36. **Visit expenses** — categories (train/flight/taxi/hotel/food/local/material/other), bill photo or
+    PDF, **bill scanning** (`read_expense_bill`) that auto-fills vendor/date/amount/reference,
+    Admin approve/reject with remarks, and bill images auto-deleted after **60 days** via a MongoDB
+    TTL index on `demo_bills.expires_at` (amounts are kept for ever).
+37. **Expense report** — `GET /api/demos/expenses/summary?period=month|year|all|custom` with
+    **Demos and Trainings as separate columns**, plus breakdowns by category, team member and
+    customer, claimed vs approved vs pending, an all-bills list and CSV export.
+38. **Admin override** — `PATCH /api/demos/{id}/admin` lets an administrator correct every field of any
+    record, even a closed one, including status and attendees; each change is written to the timeline
+    with the reason and the team is notified. No customer email is sent.
+39. **Team productivity** — `GET /api/demos/analytics/team` and a card on Analytics: sessions,
+    delivered, field days, average customer rating, conversions, cancellations, spend and cost per
+    session per team member.
+40. **Accountant role** sees demos and all expenses; **Telecaller** is fully read-only (no schedule,
+    confirm, complete, expense or admin controls).
+
+## Verification & polish (v5.1 — June 2026)
+41. Full regression pass on the Demos & Training module: backend suite `/app/backend/tests/backend_test.py`
+    passed 12/12 across Admin, Sales, Telecaller and Accountant (combined contacts + cross-owner Sales
+    access, Demo/Training filtering, confirm/reschedule/complete, outbox, CRM stamping, expenses and
+    decisions, reports, admin timeline, one-time public feedback, analytics, authorization).
+    Frontend E2E passed in `test_reports/iteration_4.json` and `iteration_5.json`.
+42. Fixed in this pass:
+    - Completion "products actually demonstrated" now offers the **whole product catalogue** (plan +
+      catalogue union), not just the planned products, and the saved list is now shown on the
+      Session tab (`dd-products-demonstrated`).
+    - Admin override dialog now edits **every** field: contact phone, planned products, products
+      demonstrated and the assigned team, on top of the existing fields.
+    - Test IDs: `StatCard` emits `data-testid` for the card and its value, demo KPIs are
+      `kpi-upcoming|completed|avg-rating|visit-expenses`, `DataTable` takes a `rowTestId` prop so a
+      demo row is a single unique `demo-row-<NUMBER>` (mobile card `-mobile`), every Radix
+      `SelectItem` auto-emits `option-<value>`, and the remaining demo form/dialog/expense controls
+      are instrumented.
+    - Inventory: tab strip no longer clips at 390px (`w-max` inside the scroll wrapper).
+    - Documents: explicit **Close** button in the sticky sheet action bar (`doc-close`), reachable
+      after scrolling; the sheet/dialog X controls carry `sheet-close` / `dialog-close`.
+    - Add stock: the PO picker lists only POs with the selected product still pending, now with a
+      product-name fallback for legacy PO lines that carry no `product_id`.
+
 ## Known limitation
 - SMTP credentials are not configured yet, so every outgoing email is stored in
   **Admin Settings -> Email outbox** instead of being delivered. Adding host/user/password in
@@ -90,9 +149,15 @@ Real backend: FastAPI + MongoDB + JWT + bcrypt. Frontend: React, Tailwind, shadc
 - PDF generation uses the browser print dialog (Print / Save as PDF).
 
 ## Backlog / next up
-- P1: SMTP credentials so emails leave the outbox (host/user/password in Admin Settings -> Email).
-- P2: sticker sheet as a real PDF (currently a print-ready HTML sheet + browser print).
-- P2: audit history filters (by status, by counter, by date) and CSV export of variances.
+- P1: **SMTP credentials** (Admin Settings → Email) so demo/quotation/invoice mails actually leave the
+  Outbox. Everything else is built and waiting on this. User chose to stay on the Outbox for now.
+- P1: **Directors notify list** is still empty — the Admin fills it in Admin Settings → Email.
+- P2: sticker sheet as a real PDF; audit history filters; demo calendar view.
+- P2: Recharts logs width(-1) warnings while Analytics mounts (cosmetic only).
+- P2: Inventory stock rows are action-only by design (no row-click detail sheet). A read-only product
+  detail sheet with its movement history could be added if wanted.
+- P2: `DemoDetail.jsx` is ~740 lines; splitting the action dialogs / completion / admin override into
+  separate components would ease future edits.
 
 ## Seeded accounts
 - Admin: ai.jaineel@gmail.com / Admin@123
