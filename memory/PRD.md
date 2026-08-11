@@ -142,6 +142,23 @@ Real backend: FastAPI + MongoDB + JWT + bcrypt. Frontend: React, Tailwind, shadc
     - Add stock: the PO picker lists only POs with the selected product still pending, now with a
       product-name fallback for legacy PO lines that carry no `product_id`.
 
+## Calendar and automatic dates (v6 — June 2026)
+43. **Calendar tab** on Demos & Training (`DemoCalendar.jsx`, `GET /api/demos/calendar?date_from&date_to`).
+    Month grid (Mon–Sun, 6 weeks) with prev / next / today, each entry showing a status dot, the
+    customer name and the team member initials, colour-coded by status. **Travel days** are drawn with
+    a dashed, faded chip and a "· travel" label so a trip is visible separately from the session days.
+    Overlapping bookings for the same person are ringed in amber and listed in a clash banner.
+    Clicking an entry opens the record. Visibility follows the list scope (Sales see their own),
+    Cancelled sessions are hidden, and the window test is a true interval overlap so a session that
+    spans the whole window still appears.
+44. **Automatic dates** — in the schedule form and in the Confirm / Reschedule dialogs the duration is
+    derived from the start and end date (and typing a duration moves the end date). Travel dates mirror
+    the session dates for **On-site** visits only and are cleared for Online / At our office; they stay
+    editable, and "Match the visit dates again" restores the mirroring.
+45. **Clash warning while scheduling** — `GET /api/demos/clashes` (role scoped) is checked as the dates
+    and team change; an amber panel names the conflicting session and the person, and saving is still
+    allowed with a warning toast.
+
 ## Known limitation
 - SMTP credentials are not configured yet, so every outgoing email is stored in
   **Admin Settings -> Email outbox** instead of being delivered. Adding host/user/password in

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { CalendarCheck, Loader2, Plus, X } from "lucide-react";
+import { CalendarCheck, Loader2, Plus, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,19 @@ import {
 import { Field } from "@/pages/crm/LeadForm";
 
 const addDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+export const shift = (date, n) =>
+  new Date(new Date(`${date}T00:00:00`).getTime() + n * 864e5).toISOString().slice(0, 10);
+export const spanDays = (a, b) =>
+  Math.max(1, Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 864e5) + 1);
+/** Travel mirrors the session dates for on-site visits only, until someone edits it by hand. */
+export const withTravel = (f, edited) => {
+  if (edited) return f;
+  const start = f.proposed_start ?? f.start_date;
+  const end = (f.proposed_end ?? f.end_date) || start;
+  return f.mode === "Online" || f.mode === "At our office"
+    ? { ...f, travel_start: "", travel_end: "" }
+    : { ...f, travel_start: start || "", travel_end: end || "" };
+};
 
 const blank = {
   kind: "Demo", customer_id: "", lead_id: "", contact_source: "customer", contact_ref: "",
@@ -32,17 +45,55 @@ export const DemoForm = ({ open, onOpenChange, demo, onSaved }) => {
   const [picked, setPicked] = useState([]);
   const [team, setTeam] = useState([]);
   const [staff, setStaff] = useState([]);
+  const [travelEdited, setTravelEdited] = useState(false);
+  const [clashes, setClashes] = useState([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setForm(editing ? { ...blank, ...demo } : blank);
+    setForm(editing ? { ...blank, ...demo } : withTravel(blank, false));
+    setTravelEdited(editing && !!demo.travel_start
+      && (demo.travel_start !== demo.proposed_start || demo.travel_end !== (demo.proposed_end || demo.proposed_start)));
+    setClashes([]);
     setPicked(editing ? (demo.products || []) : []);
     setTeam(editing ? (demo.assigned_to_ids || []) : []);
     api.get("/demos/contacts").then((r) => setCustomers(r.data)).catch(() => {});
     api.get("/products").then((r) => setProducts(r.data)).catch(() => {});
     api.get("/staff/assignable").then((r) => setStaff(r.data)).catch(() => {});
   }, [open, demo, editing]);
+
+  useEffect(() => {
+    if (!open || !team.length || !form.proposed_start) return setClashes([]);
+    const t = setTimeout(() => {
+      api.get("/demos/clashes", {
+        params: {
+          start: form.travel_start || form.proposed_start,
+          end: form.travel_end || form.proposed_end || form.proposed_start,
+          staff: team.join(","), exclude: demo?.id || "",
+        },
+      }).then((r) => setClashes(r.data)).catch(() => setClashes([]));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [open, team, form.proposed_start, form.proposed_end, form.travel_start, form.travel_end, demo?.id]);
+
+  const setStart = (v) => setForm((f) => {
+    const end = f.proposed_end && f.proposed_end >= v ? f.proposed_end : v;
+    return withTravel({ ...f, proposed_start: v, proposed_end: end, days: spanDays(v, end) }, travelEdited);
+  });
+  const setEnd = (v) => setForm((f) => withTravel({
+    ...f, proposed_end: v,
+    days: v && f.proposed_start && v >= f.proposed_start ? spanDays(f.proposed_start, v) : f.days,
+  }, travelEdited));
+  const setDays = (v) => setForm((f) => {
+    const n = Number(v);
+    const end = n >= 1 && f.proposed_start ? shift(f.proposed_start, n - 1) : f.proposed_end;
+    return withTravel({ ...f, days: v, proposed_end: end }, travelEdited);
+  });
+  const setMode = (v) => {
+    const nonTravel = v === "Online" || v === "At our office";
+    if (nonTravel) setTravelEdited(false);
+    setForm((f) => withTravel({ ...f, mode: v }, travelEdited && !nonTravel));
+  };
 
   const pickCustomer = (id) => {
     const c = customers.find((x) => x.id === id);
@@ -68,6 +119,9 @@ export const DemoForm = ({ open, onOpenChange, demo, onSaved }) => {
   const submit = async (e) => {
     e.preventDefault();
     if (!form.customer_name) return toast.error("Choose the customer this is for.");
+    if (clashes.length) {
+      toast.warning(`Saved anyway - ${clashes[0].people.join(", ")} is also booked on ${clashes[0].number}.`);
+    }
     setBusy(true);
     const payload = {
       ...form, days: Number(form.days || 1), products: picked, assigned_to_ids: team,
@@ -153,7 +207,7 @@ export const DemoForm = ({ open, onOpenChange, demo, onSaved }) => {
                 onChange={(e) => setForm({ ...form, contact_phone: e.target.value })} />
             </Field>
             <Field label="Mode">
-              <Select value={form.mode} onValueChange={(v) => setForm({ ...form, mode: v })}>
+              <Select value={form.mode} onValueChange={setMode}>
                 <SelectTrigger data-testid="df-mode"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {["On-site", "Online", "At our office"].map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
@@ -171,25 +225,50 @@ export const DemoForm = ({ open, onOpenChange, demo, onSaved }) => {
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Proposed start" required>
               <Input type="date" required value={form.proposed_start} data-testid="df-start"
-                onChange={(e) => setForm({ ...form, proposed_start: e.target.value })} />
+                onChange={(e) => setStart(e.target.value)} />
             </Field>
             <Field label="Proposed end">
               <Input type="date" value={form.proposed_end} data-testid="df-end"
-                onChange={(e) => setForm({ ...form, proposed_end: e.target.value })} />
+                min={form.proposed_start} onChange={(e) => setEnd(e.target.value)} />
             </Field>
-            <Field label="Duration (days)">
+            <Field label="Duration (days)" hint="Kept in step with the dates.">
               <Input type="number" min="0.5" step="0.5" value={form.days} data-testid="df-days"
-                onChange={(e) => setForm({ ...form, days: e.target.value })} />
+                onChange={(e) => setDays(e.target.value)} />
             </Field>
-            <Field label="Travel starts">
+            <Field label="Travel starts"
+              hint={form.mode === "On-site" ? "Follows the visit dates until you change it." : "Not needed for this mode."}>
               <Input type="date" value={form.travel_start} data-testid="df-travel-start"
-                onChange={(e) => setForm({ ...form, travel_start: e.target.value })} />
+                onChange={(e) => { setTravelEdited(true); setForm({ ...form, travel_start: e.target.value }); }} />
             </Field>
             <Field label="Travel ends">
               <Input type="date" value={form.travel_end} data-testid="df-travel-end"
-                onChange={(e) => setForm({ ...form, travel_end: e.target.value })} />
+                onChange={(e) => { setTravelEdited(true); setForm({ ...form, travel_end: e.target.value }); }} />
             </Field>
+            {travelEdited && (
+              <div className="flex items-end">
+                <Button type="button" size="sm" variant="ghost" data-testid="df-travel-reset"
+                  onClick={() => { setTravelEdited(false); setForm((f) => withTravel(f, false)); }}>
+                  Match the visit dates again
+                </Button>
+              </div>
+            )}
           </div>
+
+          {clashes.length > 0 && (
+            <div className="rounded-xl border border-warning/40 bg-warning-soft/50 p-3" data-testid="df-clash-warning">
+              <p className="flex items-center gap-2 text-sm font-semibold text-warning">
+                <TriangleAlert className="h-4 w-4" /> Someone is already booked on these dates
+              </p>
+              <ul className="mt-1.5 space-y-1 text-xs text-muted-foreground">
+                {clashes.map((c) => (
+                  <li key={c.id} className="num">
+                    {c.people.join(", ")} &middot; {c.number} {c.customer_name} &middot; {c.start} to {c.end} ({c.status})
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-xs text-muted-foreground">You can still save this if it is intentional.</p>
+            </div>
+          )}
 
           <Field label="Products to be demonstrated">
             <div className="space-y-2">

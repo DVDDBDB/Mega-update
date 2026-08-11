@@ -1,0 +1,82 @@
+{
+  "summary": "Iteration 6 tested the new calendar and automatic-date behavior through 6 focused API tests plus public-URL Playwright flows as Admin, Sales, and Telecaller. Calendar rendering/navigation, travel styling, entry-to-detail navigation, clash banner/rings, warning-but-save behavior, inclusive duration logic, role UI behavior, cancellation exclusion, team/date clash matching, and cleanup passed. Four product defects remain: calendar range queries omit sessions that enclose the requested window, clash lookup bypasses role scope, manually edited travel dates are not cleared by non-travel modes, and confirm/reschedule travel dates stop mirroring.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/demos/clashes",
+        "issue": "The endpoint bypasses scope(user, ...). A Sales user can supply another staff member's ID and receive that person's otherwise inaccessible demo reference, customer, status, dates, and name.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "GET /api/demos/calendar?date_from=&date_to=",
+        "issue": "A multi-day session is omitted when it encloses the requested window but none of its stored start/end/travel endpoint values falls inside the window. Reproduced with a 10-12 Jan session (travel 9-13 Jan) queried for 11 Jan.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "DemoForm travel-mode synchronization",
+        "issue": "After manually editing a travel date, switching Mode to Online or At our office leaves the travel dates populated instead of clearing them.",
+        "selector": "[data-testid='df-mode'], [data-testid='df-travel-start'], [data-testid='df-travel-end']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "DemoDetail Confirm and Reschedule dialogs",
+        "issue": "Days and end-date synchronization works, but changing visit dates does not update travel dates for ordinary on-site demos that already have auto-populated travel dates. Both Confirm and Reschedule reproduced the failure.",
+        "selector": "[data-testid='dd-start'], [data-testid='dd-end'], [data-testid='dd-travel-start'], [data-testid='dd-travel-end']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Schedule mode change after custom travel edit",
+        "issue": "The UI submits stale travel dates for Online/At our office because mode changes honor the travelEdited flag instead of enforcing blank travel for non-travel modes.",
+        "affected_selectors": ["[data-testid='df-mode']", "[data-testid='df-travel-start']", "[data-testid='df-travel-end']"]
+      },
+      {
+        "flow": "Confirm or reschedule an on-site demo",
+        "issue": "The saved action can carry the old travel range after the visit dates change, despite the required automatic mirroring behavior.",
+        "affected_selectors": ["[data-testid='dd-confirm']", "[data-testid='dd-reschedule']", "[data-testid='dd-start']", "[data-testid='dd-end']"]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_demo_calendar.py",
+    "/app/test_reports/pytest/iteration_6_results.xml",
+    "/app/test_reports/iteration_6_ui_test.py",
+    "/app/test_reports/iteration_6_ui/run.log"
+  ],
+  "action_items": [
+    "Apply role scope to /demos/clashes before returning records; retest Sales access using another staff ID.",
+    "Change calendar window selection to effective_start <= date_to AND effective_end >= date_from so enclosing sessions are included.",
+    "Make DemoForm mode changes unconditionally clear travel dates for Online and At our office, even after a manual travel edit.",
+    "In Confirm/Reschedule, distinguish auto-mirrored travel from truly manual travel edits; existing auto-filled travel dates must not initialize travelEdited=true.",
+    "Re-run the focused API and Playwright suites after fixes."
+  ],
+  "critical_code_review_comments": [
+    "demos.py lines 257-260 uses an OR of individual fields constrained inside the requested interval. This is endpoint containment, not interval overlap, and directly causes enclosing sessions to disappear and their calendar clashes to be missed.",
+    "demos.py line 299 queries db.demos directly in demo_clashes instead of scope(user, query), creating a role-scope data disclosure inconsistent with list/calendar visibility.",
+    "DemoForm.jsx setMode passes travelEdited to withTravel; withTravel immediately returns unchanged when edited, so the non-travel-mode clearing branch is unreachable after any manual edit.",
+    "DemoDetail.jsx openAction sets travelEdited from Boolean(demo.travel_start). Because normal on-site records already have auto-filled travel dates, syncTravel becomes a no-op before the user has manually edited anything.",
+    "DemoDetail.jsx is 767 lines, above the 700-line review limit; split detail sections and action dialogs into focused components while correcting shared date/travel state logic."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_demo_calendar.py",
+    "/app/test_reports/iteration_6_ui_test.py",
+    "/app/test_reports/iteration_6.json"
+  ],
+  "success_rate": {
+    "backend": "67% (4/6 focused tests passed)",
+    "frontend": "88% (29/33 functional assertions passed)"
+  },
+  "seed_data_creation": "API and UI tests created temporary overlapping/cancelled marker demos (latest UI run DEMO-0025 and DEMO-0026) assigned to Rohan Mehta. Cleanup removed every marker demo and associated expenses, bills, follow-ups, notifications, outbox entries, and activity logs. Final Mongo verification shows exactly DEMO-0004 (Kavita Sharma) remains.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Admin, Sales rohan.sales, and Telecaller nikhil.tele credentials were read from /app/memory/test_credentials.md and all worked.",
+  "context_for_next_testing_agent": "Passed: public frontend/admin login; Calendar tab and Monday-Sunday 42-day month grid; prev/next/today month updates; customer/status-dot/team-initial entries; dashed labelled travel days; click travel/session entry opens detail; pairwise clash banner names both refs and Rohan; both entries ring; schedule warning lists existing booking yet save succeeds with warning toast; 4-day inclusive calculation; days=2 moves end; later start resets end; manual travel edit stops following and reset restores it; Sales sees assigned calendar sessions; Telecaller opens read-only detail with no schedule/confirm/reschedule/complete controls; API calendar excludes Cancelled and computes same-team pair clashes; clash exclude works. Failed items are fully reproduced in this report. No console errors or API 5xx occurred. The one weekday-header failure in the first UI run was a test case-sensitivity issue and passed after correcting the assertion. Final DB contains only DEMO-0004.",
+  "rca_of_the_issue": "Backend interval RCA: querying whether any stored endpoint lies between date_from/date_to is not equivalent to interval overlap; an enclosing interval has no endpoint in the window. Backend scope RCA: demo_clashes constructs a global db.demos query and never wraps it with scope(user, ...). Form RCA: withTravel's early return on edited preserves stale values before checking mode. Detail RCA: travelEdited is initialized from the presence of travel_start rather than from a user edit, disabling sync for normally auto-populated on-site records."
+}

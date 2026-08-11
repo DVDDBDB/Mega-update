@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DemoForm } from "./DemoForm";
 import { DemoDetail, TONE } from "./DemoDetail";
 import { DemoExpenseReport } from "./DemoExpenseReport";
+import { DemoCalendar } from "./DemoCalendar";
 
 export default function Demos() {
   const { can } = useAuth();
@@ -124,6 +125,7 @@ export default function Demos() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="list" data-testid="demo-tab-list">Schedule</TabsTrigger>
+          <TabsTrigger value="calendar" data-testid="demo-tab-calendar">Calendar</TabsTrigger>
           <TabsTrigger value="expenses" data-testid="demo-tab-expenses">Expense report</TabsTrigger>
         </TabsList>
 
@@ -161,6 +163,10 @@ export default function Demos() {
             description="Schedule one and the customer is emailed the proposed dates straight away."
             action={can("demos", "add") && <Button data-testid="demo-empty-new-btn" onClick={() => setFormOpen(true)}><Plus className="h-4 w-4" /> Schedule one</Button>} />} />
       )}
+        </TabsContent>
+
+        <TabsContent value="calendar" className="mt-5">
+          <DemoCalendar onOpen={(id) => setDetailId(id)} />
         </TabsContent>
 
         <TabsContent value="expenses" className="mt-5">

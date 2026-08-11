@@ -245,6 +245,80 @@ async def demo_contacts(user: dict = Depends(require("demos", "view")), q: Optio
             for r in rows if r.get("status") != "Lost" or r.get("is_customer")]
 
 
+@router.get("/demos/calendar")
+async def demo_calendar(user: dict = Depends(require("demos", "view")),
+                        date_from: str = "", date_to: str = ""):
+    """Every session that touches the window, with its travel days and booking clashes."""
+    if not date_from or not date_to:
+        today = dt.date.today()
+        date_from = today.replace(day=1).isoformat()
+        date_to = (today.replace(day=28) + dt.timedelta(days=10)).replace(day=1).isoformat()
+    win = {"$gte": date_from, "$lte": date_to}
+    f = {"status": {"$ne": "Cancelled"},
+         "$or": [{k: win} for k in ("start_date", "end_date", "proposed_start",
+                                    "proposed_end", "travel_start", "travel_end")]
+         + [{"start_date": {"$lte": date_from}}, {"proposed_start": {"$lte": date_from}}]}
+    rows = await db.demos.find(scope(user, f), {"_id": 0}).to_list(500)
+    out = []
+    for r in rows:
+        start = r.get("start_date") or r.get("proposed_start") or ""
+        end = r.get("end_date") or r.get("proposed_end") or start
+        t_start = r.get("travel_start") or start
+        t_end = r.get("travel_end") or end
+        span_from = min(x for x in (start, t_start) if x) if (start or t_start) else ""
+        span_to = max(end or start, t_end or "")
+        if not span_from or span_from > date_to or (span_to or span_from) < date_from:
+            continue
+        out.append({
+            "id": r["id"], "number": r["number"], "kind": r.get("kind", "Demo"),
+            "status": r.get("status"), "customer_name": r.get("customer_name"),
+            "company_name": r.get("company_name"), "location": r.get("location"),
+            "mode": r.get("mode"), "start": start, "end": end or start,
+            "travel_start": min(t_start, start) if t_start and start else t_start,
+            "travel_end": max(t_end, end) if t_end and end else t_end,
+            "assigned_to_ids": r.get("assigned_to_ids") or [],
+            "assigned_to_names": r.get("assigned_to_names") or [],
+            "clash_with": [], "clash_people": [],
+        })
+    for i, a in enumerate(out):
+        for b in out[i + 1:]:
+            shared = [n for sid, n in zip(a["assigned_to_ids"], a["assigned_to_names"])
+                      if sid in b["assigned_to_ids"]]
+            if not shared or not a["start"] or not b["start"]:
+                continue
+            if a["travel_start"] <= b["travel_end"] and b["travel_start"] <= a["travel_end"]:
+                a["clash_with"].append(b["number"]); b["clash_with"].append(a["number"])
+                a["clash_people"] = sorted(set(a["clash_people"]) | set(shared))
+                b["clash_people"] = sorted(set(b["clash_people"]) | set(shared))
+    return sorted(out, key=lambda x: (x["start"] or "", x["number"]))
+
+
+@router.get("/demos/clashes")
+async def demo_clashes(user: dict = Depends(require("demos", "view")),
+                       start: str = "", end: str = "", staff: str = "", exclude: str = ""):
+    """Is any of these team members already booked between these dates?"""
+    ids = [s for s in (staff or "").split(",") if s]
+    if not start or not ids:
+        return []
+    end = end or start
+    rows = await db.demos.find(scope(user, {"status": {"$ne": "Cancelled"},
+                                            "assigned_to_ids": {"$in": ids}}),
+                               {"_id": 0}).to_list(500)
+    hits = []
+    for r in rows:
+        if r["id"] == exclude:
+            continue
+        s = r.get("travel_start") or r.get("start_date") or r.get("proposed_start") or ""
+        e = r.get("travel_end") or r.get("end_date") or r.get("proposed_end") or s
+        if not s or s > end or e < start:
+            continue
+        people = [n for sid, n in zip(r.get("assigned_to_ids") or [], r.get("assigned_to_names") or [])
+                  if sid in ids]
+        hits.append({"id": r["id"], "number": r["number"], "customer_name": r.get("customer_name"),
+                     "status": r.get("status"), "start": s, "end": e, "people": people})
+    return sorted(hits, key=lambda x: x["start"])
+
+
 @router.get("/demos/expenses/summary")
 async def expense_summary(user: dict = Depends(require("demos", "view")),
                           period: str = "month", date_from: Optional[str] = None,

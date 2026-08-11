@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 7 re-verified only the four iteration-6 defects and requested light regression. Both backend fixes passed all 6 focused API tests. Confirm/Reschedule travel mirroring, manual-edit opt-out, persistence, non-travel clearing/submission, day-count sync, calendar navigation, and clash banner passed. One Schedule-form defect remains: after a manual travel edit is cleared by Online/At our office, switching back to On-site leaves travel blank instead of mirroring the visit dates.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "DemoForm travel-mode synchronization",
+        "issue": "After manually editing travel, switching to Online correctly clears it, but switching back to On-site leaves both travel dates blank rather than automatically mirroring the proposed start/end dates.",
+        "selector": "[data-testid='df-mode'], [data-testid='df-travel-start'], [data-testid='df-travel-end']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_demo_calendar.py",
+    "/app/test_reports/pytest/iteration_7_results.xml",
+    "/app/test_reports/iteration_7_ui_test.py",
+    "/app/test_reports/iteration_7_ui/run.log"
+  ],
+  "action_items": [
+    "Reset travelEdited when Mode changes to Online or At our office, or otherwise force withTravel(..., false) when switching back to On-site, so the proposed range is restored automatically. Re-test Online/At our office -> On-site after a hand edit."
+  ],
+  "critical_code_review_comments": [
+    "DemoForm.jsx setMode clears non-travel values by passing false to withTravel, but it does not reset the travelEdited state. On the subsequent On-site selection, travelEdited is still true and withTravel returns early, preserving blank travel dates."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_demo_calendar.py",
+    "/app/test_reports/iteration_7_ui_test.py",
+    "/app/test_reports/iteration_7.json"
+  ],
+  "success_rate": {
+    "backend": "100% (6/6 focused API tests passed)",
+    "frontend": "95% (21/22 focused functional assertions passed)"
+  },
+  "seed_data_creation": "Created temporary API/UI demos DEMO-0031 through DEMO-0037 across two UI runs plus isolated pytest fixtures. Cleanup removed all marker demos and related records. Final Mongo verification shows only DEMO-0004 (Kavita Sharma, Rescheduled, 12-15 Sept 2026, Rohan Mehta).",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "Admin ai.jaineel@gmail.com and Sales rohan.sales@megatronixvision.com credentials were read from /app/memory/test_credentials.md; authentication passed.",
+  "context_for_next_testing_agent": "Passed FIX 1: enclosing interval returned, Cancelled excluded, calendar remains role scoped. Passed FIX 2: Sales cannot probe Admin bookings, Sales still receives genuine own clashes, and Admin retains full clash results. FIX 3 passed for clearing and submitted/saved empty travel on both Online and At our office, but its explicit switch-back-to-On-site clause still fails. FIX 4 passed in Confirm and Reschedule, including date/day mirroring, hand-edit opt-out per dialog, reopening reset, and persisted mirrored ranges. Calendar render/navigation and same-person clash banner passed. No console errors, API 5xx, or page error elements occurred.",
+  "rca_of_the_issue": "Reproduction: open Schedule, hand-edit travel, switch Mode to Online, then back to On-site. Travel remains blank. Root cause: setMode calls withTravel with an effective false only for the non-travel transition but never updates travelEdited=false; the later On-site transition passes true, triggering withTravel's early return."
+}

@@ -18,6 +18,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field } from "@/pages/crm/LeadForm";
 import { DemoExpenses } from "./DemoExpenses";
+import { shift, spanDays } from "./DemoForm";
 import { cn } from "@/lib/utils";
 
 export const TONE = {
@@ -83,6 +84,7 @@ export const DemoDetail = ({ demoId, open, onOpenChange, onChanged }) => {
   const [adminForm, setAdminForm] = useState(null);
   const [catalog, setCatalog] = useState([]);
   const [staff, setStaff] = useState([]);
+  const [travelEdited, setTravelEdited] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -125,13 +127,40 @@ export const DemoDetail = ({ demoId, open, onOpenChange, onChanged }) => {
   };
 
   const openAction = (m) => {
+    const start = demo.start_date || demo.proposed_start;
+    const end = demo.end_date || demo.proposed_end || start;
+    const onsite = demo.mode !== "Online" && demo.mode !== "At our office";
+    setTravelEdited(false);
     setForm({
-      start_date: demo.start_date || demo.proposed_start, end_date: demo.end_date || demo.proposed_end,
-      days: demo.days || 1, travel_start: demo.travel_start || "", travel_end: demo.travel_end || "",
+      start_date: start, end_date: end,
+      days: demo.days || (start && end ? spanDays(start, end) : 1),
+      travel_start: demo.travel_start || (onsite ? start : ""),
+      travel_end: demo.travel_end || (onsite ? end : ""),
       note: "", reason: "", remarks: "", notify_customer: true,
     });
     setMode(m);
   };
+
+  const syncTravel = (f) => {
+    if (travelEdited) return f;
+    const onsite = demo.mode !== "Online" && demo.mode !== "At our office";
+    return onsite
+      ? { ...f, travel_start: f.start_date || "", travel_end: f.end_date || f.start_date || "" }
+      : { ...f, travel_start: "", travel_end: "" };
+  };
+  const setActStart = (v) => setForm((f) => {
+    const end = f.end_date && f.end_date >= v ? f.end_date : v;
+    return syncTravel({ ...f, start_date: v, end_date: end, days: spanDays(v, end) });
+  });
+  const setActEnd = (v) => setForm((f) => syncTravel({
+    ...f, end_date: v,
+    days: v && f.start_date && v >= f.start_date ? spanDays(f.start_date, v) : f.days,
+  }));
+  const setActDays = (v) => setForm((f) => {
+    const n = Number(v);
+    const end = n >= 1 && f.start_date ? shift(f.start_date, n - 1) : f.end_date;
+    return syncTravel({ ...f, days: v, end_date: end });
+  });
 
   const runAction = async () => {
     setBusy(true);
@@ -387,23 +416,23 @@ export const DemoDetail = ({ demoId, open, onOpenChange, onChanged }) => {
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="Start date" required>
                     <Input type="date" value={form.start_date || ""} data-testid="dd-start"
-                      onChange={(e) => setForm({ ...form, start_date: e.target.value })} />
+                      onChange={(e) => setActStart(e.target.value)} />
                   </Field>
                   <Field label="End date">
                     <Input type="date" value={form.end_date || ""} data-testid="dd-end"
-                      onChange={(e) => setForm({ ...form, end_date: e.target.value })} />
+                      min={form.start_date} onChange={(e) => setActEnd(e.target.value)} />
                   </Field>
-                  <Field label="Days">
+                  <Field label="Days" hint="From the dates.">
                     <Input type="number" min="0.5" step="0.5" value={form.days || 1} data-testid="dd-days"
-                      onChange={(e) => setForm({ ...form, days: e.target.value })} />
+                      onChange={(e) => setActDays(e.target.value)} />
                   </Field>
                   <Field label="Travel starts">
                     <Input type="date" value={form.travel_start || ""} data-testid="dd-travel-start"
-                      onChange={(e) => setForm({ ...form, travel_start: e.target.value })} />
+                      onChange={(e) => { setTravelEdited(true); setForm({ ...form, travel_start: e.target.value }); }} />
                   </Field>
                   <Field label="Travel ends">
                     <Input type="date" value={form.travel_end || ""} data-testid="dd-travel-end"
-                      onChange={(e) => setForm({ ...form, travel_end: e.target.value })} />
+                      onChange={(e) => { setTravelEdited(true); setForm({ ...form, travel_end: e.target.value }); }} />
                   </Field>
                 </div>
                 {mode === "reschedule" ? (
