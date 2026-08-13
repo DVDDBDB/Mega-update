@@ -138,7 +138,7 @@ async def build(date_from: str, date_to: str, user: dict) -> dict:
     for i in invoices:
         key = ((i.get("customer_name") or "").strip().lower(), (i.get("date") or "")[:7])
         b = buckets.setdefault(key, {"total": 0, "ids": []})
-        net = money(i.get("subtotal", 0)) - money(i.get("discount", 0))
+        net = money(i.get("subtotal", 0)) + money(i.get("charges_total", 0)) - money(i.get("discount", 0))
         b["total"] += max(0.0, net)
         b["ids"].append(i["id"])
 
@@ -236,7 +236,8 @@ async def build(date_from: str, date_to: str, user: dict) -> dict:
 
     rows = []
     for i in invoices:
-        net = max(0.0, money(i.get("subtotal", 0)) - money(i.get("discount", 0)))
+        net = max(0.0, money(i.get("subtotal", 0)) + money(i.get("charges_total", 0))
+                  - money(i.get("discount", 0)))
         revenue = net if cfg["revenue_basis"] == "net" else money(i.get("total"))
         month = (i.get("date") or "")[:7]
         ckey = (i.get("customer_name") or "").strip().lower()
@@ -319,8 +320,27 @@ async def build(date_from: str, date_to: str, user: dict) -> dict:
                                       f"divided across {res['invoices']} invoice(s) raised in {month}"),
                               "items": []})
 
-        base = {"cogs": money(cogs_ex_freight), "freight": money(freight_in_cogs + freight_extra),
-                "expenses": money(other_exp), "employee": money(employee), "other": 0.0}
+        # what the billed charges actually cost us, if the user filled that in
+        charge_cost, charge_freight = 0.0, 0.0
+        for c in i.get("charges") or []:
+            amount = money(c.get("cost_amount"))
+            if amount <= 0:
+                continue
+            is_freight = (c.get("name") or "").lower().startswith("freight")
+            exp_lines.append({"source": "invoice charge", "number": i["number"],
+                              "category": c.get("name"), "date": i.get("date"),
+                              "note": c.get("remarks") or "what this billed charge costs us",
+                              "full_amount": amount, "charged": amount,
+                              "how": "actual cost entered against the charge on this invoice"})
+            if is_freight:
+                charge_freight += amount
+            else:
+                charge_cost += amount
+
+        base = {"cogs": money(cogs_ex_freight),
+                "freight": money(freight_in_cogs + freight_extra + charge_freight),
+                "expenses": money(other_exp), "employee": money(employee),
+                "other": money(charge_cost)}
         ov = overrides.get(i["id"]) or {}
         applied = dict(base)
         for f in COST_FIELDS:

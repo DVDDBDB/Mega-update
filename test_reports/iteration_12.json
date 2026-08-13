@@ -1,0 +1,60 @@
+{
+  "summary": "Tested Additional Charges end to end through the public URL: quotation/invoice calculations and persistence, fixed/percent and taxable/non-taxable charges, hidden customer-copy lines, internal remarks, nine-name picker, AI suggestion-only flow, usage learning, invoice profitability costs/trail, no-charge edit regression, proforma and email preview. Core functionality passes. Found missing API validation for negative charges and the required totals display order is wrong when a discount exists.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/documents/{kind}",
+        "issue": "Negative additional charge values are accepted with HTTP 200 and reduce charges_total/grand total. Charge.value lacks ge=0 validation; kind and tax_rate are also unconstrained strings/numbers.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "DocumentForm totals and DocumentView customer totals",
+        "issue": "With a discount, both totals blocks render Subtotal -> Additional charges -> Tax -> Discount -> Grand total. The required order is Subtotal -> Additional Charges -> Discount -> Tax -> Grand Total.",
+        "selector": "form section totals block; #print-area totals block",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_additional_charges.py",
+    "/app/test_reports/pytest/iteration_12_results.xml",
+    "/app/test_reports/iteration_12_ui_state.py",
+    "/app/test_reports/iteration_12_profit_ui.py",
+    "/app/test_reports/iteration_12_verify_cleanup.py"
+  ],
+  "action_items": [
+    "Constrain Charge.kind to fixed/percent and add non-negative Pydantic validation for value, cost_amount and tax_rate; retest malformed and negative charge payloads.",
+    "Move the Discount row above Tax in both DocumentForm.jsx and DocumentView.jsx without changing the verified calculation formula.",
+    "Add data-testid attributes to the live subtotal/additional-charges/tax/discount/grand-total values and charge calculated amount, which are critical informational elements."
+  ],
+  "critical_code_review_comments": [
+    "docs.py Charge accepts arbitrary kind and unrestricted numeric fields, allowing an API client to use negative charges as an undocumented discount and persist invalid catalogue learning data.",
+    "DocumentForm.jsx lines 306-312 and DocumentView.jsx lines 199-207 place Tax before Discount, contrary to the explicit presentation sequence.",
+    "The charge rows are testable, but their calculated amount and both totals blocks lack stable data-testid selectors."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_additional_charges.py",
+    "/app/test_reports/iteration_12_ui_state.py",
+    "/app/test_reports/iteration_12_profit_ui.py",
+    "/app/test_reports/iteration_12_recover_seed.py",
+    "/app/test_reports/iteration_12_verify_cleanup.py",
+    "/app/test_reports/iteration_12.json"
+  ],
+  "success_rate": {
+    "backend": "87.5% (7/8 API tests passed; negative-charge validation failed)",
+    "frontend": "94% (quotation create/view, AI, picker, hidden/internal fields and profitability trail passed; totals row order failed review)"
+  },
+  "seed_data_creation": "Temporarily created API/UI quotations, one invoice with stock move, and one proforma. Cleanup restored exactly 13 quotations, 7 invoices, 10 proformas, 0 charge-usage rows, 0 direct costs, 0 overrides, all salaries 0, counters quotation 13/invoice 7/proforma 10, and no TEST_T1 documents or moves.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Admin credentials were read from /app/memory/test_credentials.md and authenticated successfully.",
+  "context_for_next_testing_agent": "Verified exact fixed-charge result: subtotal 20000, charge 1500, discount 500, tax 3870, total 24870. Verified non-taxable 2% uses item subtotal only. AI returned four suggestions and inserted nothing before approval. Catalogue learning count/order/last settings passed. Invoice profitability showed net revenue 12300, freight 1200, other 500 and two Expenses trail explanations. Customer copy hid eye-off Handling and both internal remarks while retaining full totals. Baseline is fully restored.",
+  "rca_of_the_issue": "Negative-charge RCA: Charge.value is a plain float with no Field(ge=0), so Pydantic accepts -500 and compute() treats it as a negative addition. Totals-order RCA: JSX renders the Tax Row/Line before the conditional Discount Row/Line in both form and customer view."
+}

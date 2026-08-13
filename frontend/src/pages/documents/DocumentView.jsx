@@ -172,18 +172,41 @@ export const DocumentView = ({ kind, docId, open, onOpenChange, onChanged, onEdi
                         <td className="num px-3 py-3 text-right font-semibold">{money(it.qty * it.price)}</td>
                       </tr>
                     ))}
+                    {(doc.charges || []).filter((c) => c.show_on_print !== false).map((c, i) => (
+                      <tr key={`c${i}`} className="border-b border-border/70" data-testid={`view-charge-${i}`}>
+                        <td className="px-3 py-3">
+                          <p className="font-medium">{c.name}</p>
+                          {c.kind === "percent" && (
+                            <p className="text-xs text-muted-foreground">{c.value}% of subtotal</p>
+                          )}
+                        </td>
+                        <td className="num px-3 py-3 text-right">1</td>
+                        <td className="num px-3 py-3 text-right">
+                          {money(c.kind === "percent" ? (doc.subtotal * c.value) / 100 : c.value)}
+                        </td>
+                        <td className="num px-3 py-3 text-right">{c.taxable === false ? "\u2014" : `${c.tax_rate}%`}</td>
+                        <td className="num px-3 py-3 text-right font-semibold">
+                          {money(c.kind === "percent" ? (doc.subtotal * c.value) / 100 : c.value)}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
 
               <div className="mt-5 flex justify-end">
                 <div className="w-full max-w-xs space-y-1.5">
-                  <Line label="Subtotal" value={money(doc.subtotal)} />
-                  <Line label="Tax" value={money(doc.tax_total)} />
-                  {Number(doc.discount) > 0 && <Line label="Discount" value={`- ${money(doc.discount)}`} tone="text-destructive" />}
+                  <Line label="Subtotal" value={money(doc.subtotal)} testId="view-subtotal" />
+                  {Number(doc.charges_total) > 0 && (
+                    <Line label="Additional charges" value={money(doc.charges_total)} testId="view-charges" />
+                  )}
+                  {Number(doc.discount) > 0 && (
+                    <Line label="Discount" value={`- ${money(doc.discount)}`} tone="text-destructive" testId="view-discount" />
+                  )}
+                  <Line label="Tax" value={money(doc.tax_total)} testId="view-tax" />
                   <div className="flex items-center justify-between border-t border-border pt-2">
                     <span className="text-sm font-semibold">Grand total</span>
-                    <span className="num text-lg font-bold text-primary">{money(doc.total)}</span>
+                    <span className="num text-lg font-bold text-primary" data-testid="view-grand">{money(doc.total)}</span>
                   </div>
                   {cfg.hasPayments && Number(doc.paid_amount) > 0 && (
                     <>
@@ -247,9 +270,9 @@ export const DocumentView = ({ kind, docId, open, onOpenChange, onChanged, onEdi
   );
 };
 
-const Line = ({ label, value, tone = "" }) => (
+const Line = ({ label, value, tone = "", testId }) => (
   <div className="flex items-center justify-between text-sm">
     <span className="text-muted-foreground">{label}</span>
-    <span className={`num font-medium ${tone}`}>{value}</span>
+    <span className={`num font-medium ${tone}`} data-testid={testId}>{value}</span>
   </div>
 );

@@ -190,6 +190,25 @@ Real backend: FastAPI + MongoDB + JWT + bcrypt. Frontend: React, Tailwind, shadc
     `repair_jobs`, `processing_jobs` collections. Modules `repairs`, `processing`, `profitability`.
     Admin accounts: ai.jaineel@gmail.com, jaineel014@gmail.com, web.raybotix@gmail.com.
 
+
+## Additional charges on quotations and invoices (v8 — Aug 2026)
+49. **Additional charges** section under the line items on quotations, proforma invoices and invoices
+    (`ChargesSection.jsx`, `Charge` model in `routers/docs.py`). Nothing shows until "Add charge" is
+    used; the picker offers the nine standard names (freight/shipping, drawing/design, packing,
+    installation, training/demo, travel/conveyance, handling, insurance, other) **most used first**
+    with the last settings remembered (`charge_usage` collection, `GET /api/charge-catalogue`), and
+    the name can be typed over. Each charge: fixed amount or % of the item subtotal, taxable flag with
+    a GST rate, internal remarks that are never printed, an eye toggle to hide it from the customer
+    copy, and "what it costs us" which feeds Profitability.
+50. Totals follow **Subtotal → Additional charges → Discount → Tax → Grand total** in the form, the
+    document view and the print copy; `compute()` returns `charges_total` and stores it on the document.
+51. **AI suggestion** (`POST /api/charge-suggest`, Gemini) reads the line items, the customer's earlier
+    documents and your usage counts and proposes up to four charges with a reason — **nothing is added
+    until the user taps Add**. Charge values, kinds, tax rates and costs are validated server side.
+52. **Profitability link**: billed charges are part of net revenue, and each charge's `cost_amount`
+    lands on the cost side (freight names into freight, everything else into other) with its own line
+    in the invoice cost trail.
+
 ## Known limitation
 - SMTP credentials are not configured yet, so every outgoing email is stored in
   **Admin Settings -> Email outbox** instead of being delivered. Adding host/user/password in

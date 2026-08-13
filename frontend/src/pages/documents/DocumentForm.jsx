@@ -10,6 +10,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChargesSection, chargeAmount } from "./ChargesSection";
 import { Field } from "@/pages/crm/LeadForm";
 import { DOC_CONFIG, PURPOSES } from "./config";
 
@@ -39,7 +40,7 @@ export const DocumentForm = ({ kind, open, onOpenChange, doc, presetLeadId, onSa
       const base = {
         lead_id: presetLeadId || "", customer_name: "", company: "", email: "", phone: "",
         address: "", gstin: "", date: today(), valid_until: addDays(15), due_date: addDays(kind === "invoices" ? 7 : 15),
-        expected_delivery: addDays(10), items: [emptyItem()], discount: 0, notes: "",
+        expected_delivery: addDays(10), items: [emptyItem()], charges: [], discount: 0, notes: "",
         terms: (st.data.terms || {})[kind === "purchase-orders" ? "purchase_order" : kind.replace(/s$/, "")] || "",
         status: "Draft", supplier_id: "", supplier_name: "", purpose: "Stock Replenishment",
         payment_terms: "50% advance, balance before dispatch",
@@ -65,7 +66,7 @@ export const DocumentForm = ({ kind, open, onOpenChange, doc, presetLeadId, onSa
         } catch { /* ignore */ }
       }
 
-      if (doc) setForm({ ...base, ...doc, items: doc.items?.length ? doc.items : [emptyItem()] });
+      if (doc) setForm({ ...base, ...doc, items: doc.items?.length ? doc.items : [emptyItem()], charges: doc.charges || [] });
       else {
         if (presetLeadId) {
           const lead = (l.data.items || []).find((x) => x.id === presetLeadId);
@@ -81,10 +82,16 @@ export const DocumentForm = ({ kind, open, onOpenChange, doc, presetLeadId, onSa
   }, [open, doc, presetLeadId, kind]);
 
   const totals = useMemo(() => {
-    if (!form) return { sub: 0, tax: 0, total: 0 };
+    if (!form) return { sub: 0, tax: 0, charges: 0, total: 0 };
     const sub = form.items.reduce((a, i) => a + Number(i.qty || 0) * Number(i.price || 0), 0);
-    const tax = form.items.reduce((a, i) => a + Number(i.qty || 0) * Number(i.price || 0) * (Number(i.tax_rate || 0) / 100), 0);
-    return { sub, tax, total: Math.max(0, sub + tax - Number(form.discount || 0)) };
+    let tax = form.items.reduce((a, i) => a + Number(i.qty || 0) * Number(i.price || 0) * (Number(i.tax_rate || 0) / 100), 0);
+    let charges = 0;
+    (form.charges || []).forEach((c) => {
+      const amount = chargeAmount(c, sub);
+      charges += amount;
+      if (c.taxable !== false) tax += (amount * Number(c.tax_rate || 0)) / 100;
+    });
+    return { sub, tax, charges, total: Math.max(0, sub + charges + tax - Number(form.discount || 0)) };
   }, [form]);
 
   if (!form) return null;
@@ -127,12 +134,17 @@ export const DocumentForm = ({ kind, open, onOpenChange, doc, presetLeadId, onSa
     const payload = {
       ...form,
       discount: Number(form.discount || 0),
+      charges: (form.charges || []).filter((c) => c.name).map((c) => ({
+        ...c, value: Number(c.value || 0), tax_rate: Number(c.tax_rate || 0),
+        cost_amount: Number(c.cost_amount || 0),
+      })),
       items: form.items.filter((i) => i.name).map((i) => ({
         ...i, qty: Number(i.qty || 0), price: Number(i.price || 0), tax_rate: Number(i.tax_rate || 0),
       })),
     };
     ["id", "number", "created_by", "created_by_name", "created_at", "updated_at", "subtotal",
-      "tax_total", "total", "paid_amount", "attachments", "kind", "assigned_to", "source_doc"]
+      "tax_total", "total", "charges_total", "paid_amount", "attachments", "kind", "assigned_to",
+      "source_doc"]
       .forEach((k) => delete payload[k]);
     try {
       let res;
@@ -281,6 +293,9 @@ export const DocumentForm = ({ kind, open, onOpenChange, doc, presetLeadId, onSa
             </div>
           </section>
 
+          <ChargesSection kind={kind} form={form} setForm={setForm} subtotal={totals.sub}
+            taxRates={settings.tax_rates || [0, 5, 12, 18, 28]} />
+
           {/* Totals */}
           <section className="grid gap-4 sm:grid-cols-2">
             <Field label="Discount amount (INR)" hint="Leave as 0 and the discount row will not appear on the document.">
@@ -288,12 +303,17 @@ export const DocumentForm = ({ kind, open, onOpenChange, doc, presetLeadId, onSa
                 onChange={(e) => setForm({ ...form, discount: e.target.value })} />
             </Field>
             <div className="rounded-xl border border-border bg-card p-4">
-              <Row label="Subtotal" value={money(totals.sub)} />
-              <Row label="Tax" value={money(totals.tax)} />
-              {Number(form.discount) > 0 && <Row label="Discount" value={`- ${money(form.discount)}`} tone="text-destructive" />}
+              <Row label="Subtotal" value={money(totals.sub)} testId="totals-subtotal" />
+              {totals.charges > 0 && (
+                <Row label="Additional charges" value={money(totals.charges)} testId="totals-charges" />
+              )}
+              {Number(form.discount) > 0 && (
+                <Row label="Discount" value={`- ${money(form.discount)}`} tone="text-destructive" testId="totals-discount" />
+              )}
+              <Row label="Tax" value={money(totals.tax)} testId="totals-tax" />
               <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
                 <span className="text-sm font-semibold">Grand total</span>
-                <span className="num text-lg font-bold text-primary">{money(totals.total)}</span>
+                <span className="num text-lg font-bold text-primary" data-testid="totals-grand">{money(totals.total)}</span>
               </div>
             </div>
           </section>
@@ -318,9 +338,9 @@ export const DocumentForm = ({ kind, open, onOpenChange, doc, presetLeadId, onSa
   );
 };
 
-const Row = ({ label, value, tone = "" }) => (
+const Row = ({ label, value, tone = "", testId }) => (
   <div className="flex items-center justify-between py-1 text-sm">
     <span className="text-muted-foreground">{label}</span>
-    <span className={`num font-medium ${tone}`}>{value}</span>
+    <span className={`num font-medium ${tone}`} data-testid={testId}>{value}</span>
   </div>
 );

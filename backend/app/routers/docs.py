@@ -1,9 +1,10 @@
 import datetime as dt
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from ..ai import ask_json
 from ..db import db, next_number
 from ..emailer import default_cc, render, send_email
 from ..security import get_current_user, new_id, now_iso, require, scope_filter
@@ -20,6 +21,12 @@ MODULE = {"quotations": "quotations", "proformas": "proformas",
           "invoices": "invoices", "purchase-orders": "purchase_orders"}
 TERMS_KEY = {"quotations": "quotation", "proformas": "proforma",
              "invoices": "invoice", "purchase-orders": "purchase_order"}
+
+CHARGE_NAMES = [
+    "Freight / Shipping Charges", "Drawing / Design Charges", "Packing Charges",
+    "Installation Charges", "Training / Demo Charges", "Travel / Conveyance Charges",
+    "Handling Charges", "Insurance Charges", "Other Charges",
+]
 
 STATUSES = {
     "quotations": ["Draft", "Sent", "Accepted", "Rejected", "Expired", "Converted to Proforma Invoice"],
@@ -38,6 +45,17 @@ class Item(BaseModel):
     tax_rate: float = 18
 
 
+class Charge(BaseModel):
+    name: str
+    kind: Literal["fixed", "percent"] = "fixed"   # percent is of the item subtotal
+    value: float = Field(default=0, ge=0)
+    taxable: bool = True
+    tax_rate: float = Field(default=18, ge=0, le=100)
+    remarks: Optional[str] = ""
+    show_on_print: bool = True
+    cost_amount: float = Field(default=0, ge=0)   # what it costs us, used by Profitability
+
+
 class DocIn(BaseModel):
     lead_id: Optional[str] = ""
     customer_name: Optional[str] = ""
@@ -50,6 +68,7 @@ class DocIn(BaseModel):
     valid_until: Optional[str] = ""
     due_date: Optional[str] = ""
     items: List[Item] = []
+    charges: List[Charge] = []
     discount: float = 0
     terms: Optional[str] = ""
     notes: Optional[str] = ""
@@ -62,11 +81,36 @@ class DocIn(BaseModel):
     expected_delivery: Optional[str] = ""
 
 
-def compute(items, discount=0):
+def charge_amount(c: dict, item_sub: float) -> float:
+    v = float(c.get("value") or 0)
+    return round(item_sub * v / 100, 2) if c.get("kind") == "percent" else round(v, 2)
+
+
+def compute(items, discount=0, charges=None):
+    """Subtotal -> additional charges -> discount -> tax -> grand total."""
     sub = sum(i["qty"] * i["price"] for i in items)
     tax = sum(i["qty"] * i["price"] * (i.get("tax_rate", 0) / 100) for i in items)
-    total = max(0, sub + tax - (discount or 0))
-    return round(sub, 2), round(tax, 2), round(total, 2)
+    ch_total = 0.0
+    for c in (charges or []):
+        amount = charge_amount(c, sub)
+        ch_total += amount
+        if c.get("taxable", True):
+            tax += amount * float(c.get("tax_rate") or 0) / 100
+    total = max(0, sub + ch_total + tax - (discount or 0))
+    return round(sub, 2), round(tax, 2), round(total, 2), round(ch_total, 2)
+
+
+async def remember_charges(charges):
+    """Keep a usage count so the charges you actually use come first next time."""
+    for c in charges or []:
+        name = (c.get("name") or "").strip()
+        if name:
+            await db.charge_usage.update_one({"_id": name}, {
+                "$inc": {"count": 1}, "$set": {"last_used": now_iso(),
+                                               "last_kind": c.get("kind"),
+                                               "last_value": c.get("value"),
+                                               "last_tax_rate": c.get("tax_rate"),
+                                               "last_taxable": c.get("taxable", True)}}, upsert=True)
 
 
 def check_kind(kind: str):
@@ -122,20 +166,23 @@ async def create_doc(kind: str, body: DocIn, user: dict = Depends(get_current_us
     await require(MODULE[kind], "add")(user)
     settings = await db.settings.find_one({"_id": "app"}) or {}
     items = [i.model_dump() for i in body.items]
-    sub, tax, total = compute(items, body.discount)
+    charges = [c.model_dump() for c in body.charges]
+    sub, tax, total, ch_total = compute(items, body.discount, charges)
     number = await next_number(NUM[kind])
     doc = body.model_dump()
     doc["items"] = items
+    doc["charges"] = charges
     doc.update({
         "id": new_id(), "number": number, "kind": kind,
         "date": body.date or dt.date.today().isoformat(),
-        "subtotal": sub, "tax_total": tax, "total": total,
+        "subtotal": sub, "tax_total": tax, "total": total, "charges_total": ch_total,
         "terms": body.terms or (settings.get("terms") or {}).get(TERMS_KEY[kind], ""),
         "created_by": user["id"], "created_by_name": user["name"],
         "assigned_to": user["id"], "created_at": now_iso(), "updated_at": now_iso(),
         "paid_amount": 0, "attachments": [],
     })
     await db[COLL[kind]].insert_one(dict(doc))
+    await remember_charges(charges)
     await log(user, "create", MODULE[kind], f"Created {kind[:-1]} {number}", number)
     if body.lead_id:
         lead_status = {"quotations": "Quotation Created", "proformas": "Proforma Invoice Created",
@@ -165,10 +212,14 @@ async def update_doc(kind: str, did: str, body: DocIn, user: dict = Depends(get_
     if not old:
         raise HTTPException(404, "Document not found or you do not have access to it.")
     items = [i.model_dump() for i in body.items]
-    sub, tax, total = compute(items, body.discount)
+    charges = [c.model_dump() for c in body.charges]
+    sub, tax, total, ch_total = compute(items, body.discount, charges)
     upd = body.model_dump()
     upd["items"] = items
-    upd.update({"subtotal": sub, "tax_total": tax, "total": total, "updated_at": now_iso()})
+    upd["charges"] = charges
+    upd.update({"subtotal": sub, "tax_total": tax, "total": total, "charges_total": ch_total,
+                "updated_at": now_iso()})
+    await remember_charges(charges)
     await db[COLL[kind]].update_one({"id": did}, {"$set": upd})
     await log(user, "update", MODULE[kind], f"Updated {old.get('number')}", old.get("number"), diff(old, upd))
     return await db[COLL[kind]].find_one({"id": did}, {"_id": 0})
@@ -427,3 +478,78 @@ async def send_reminder(did: str, body: EmailIn, user: dict = Depends(require("i
     await db.invoices.update_one({"id": did}, {"$set": {"last_reminder_at": now_iso()}})
     await log(user, "email", "invoices", f"Sent payment reminder for {doc.get('number')}", doc.get("number"))
     return res
+
+
+@router.get("/charge-catalogue")
+async def charge_catalogue(user: dict = Depends(get_current_user)):
+    """Standard charge names, most used first, with the last settings you used."""
+    used = {u["_id"]: u async for u in db.charge_usage.find({})}
+    names = sorted(set(CHARGE_NAMES) | set(used),
+                   key=lambda n: (-(used.get(n, {}).get("count", 0)), CHARGE_NAMES.index(n)
+                                  if n in CHARGE_NAMES else 99, n))
+    return [{"name": n, "count": used.get(n, {}).get("count", 0),
+             "kind": used.get(n, {}).get("last_kind") or "fixed",
+             "value": used.get(n, {}).get("last_value") or 0,
+             "tax_rate": used.get(n, {}).get("last_tax_rate", 18),
+             "taxable": used.get(n, {}).get("last_taxable", True),
+             "standard": n in CHARGE_NAMES} for n in names]
+
+
+class SuggestChargesIn(BaseModel):
+    kind: str = "invoices"
+    lead_id: Optional[str] = ""
+    customer_name: Optional[str] = ""
+    items: List[Item] = []
+    subtotal: float = 0
+
+
+@router.post("/charge-suggest")
+async def suggest_charges(body: SuggestChargesIn, user: dict = Depends(get_current_user)):
+    """AI suggestion only - nothing is added until the user accepts it."""
+    if not body.items:
+        raise HTTPException(400, "Add the products or services first.")
+    hist = []
+    for coll in ("invoices", "quotations", "proformas"):
+        q = {"charges": {"$exists": True, "$ne": []}}
+        if body.customer_name:
+            q["customer_name"] = body.customer_name
+        async for d in db[coll].find(q, {"_id": 0, "number": 1, "customer_name": 1,
+                                          "charges": 1, "subtotal": 1}).sort("date", -1).limit(6):
+            hist.append({"document": d.get("number"), "customer": d.get("customer_name"),
+                         "subtotal": d.get("subtotal"),
+                         "charges": [{"name": c.get("name"), "kind": c.get("kind"),
+                                      "value": c.get("value")} for c in d.get("charges") or []]})
+    used = [{"name": u["_id"], "times": u.get("count", 0)}
+            async for u in db.charge_usage.find({}).sort("count", -1).limit(10)]
+    out = await ask_json(
+        "You are a billing assistant for an Indian company selling drones, hard cases and related "
+        "equipment with installation, training and drone data services. Reply with ONLY a JSON object, "
+        "no prose and no markdown fences. Amounts are INR.",
+        f"""Suggest which additional charges belong on this {body.kind[:-1]}.
+
+Customer: {body.customer_name or 'not stated'}
+Item subtotal: {body.subtotal}
+Line items: {[{'name': i.name, 'qty': i.qty, 'price': i.price} for i in body.items]}
+
+Charges we have used before, most used first: {used or 'none yet'}
+What this customer (or recent documents) were charged before: {hist or 'no history'}
+
+Only choose from these names: {CHARGE_NAMES}
+
+Reply exactly in this shape:
+{{
+  "suggestions": [
+    {{"name": "Freight / Shipping Charges", "kind": "fixed", "value": 0, "taxable": true,
+      "tax_rate": 18, "reason": "one short sentence", "confidence": "high"}}
+  ],
+  "note": "one short line for the user, or an empty string"
+}}
+Rules: at most 4 suggestions; use "percent" with a value like 2 only when a percentage of the
+subtotal is the normal practice; base the amount on this customer's history when it exists,
+otherwise give a sensible round figure; never suggest a charge that makes no sense for these
+items (no installation or training for a plain accessory sale).""",
+        session=f"charges-{user['id']}")
+    if not out:
+        raise HTTPException(503, "The AI assistant is not available right now. Add the charges manually.")
+    out["history_used"] = len(hist)
+    return out
