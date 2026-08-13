@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, UserCheck, FileText, FileCheck2, ReceiptIndianRupee,
   Truck, Boxes, BarChart3, UserCog, Settings, LogOut, User, X, ShieldCheck, Wallet, GraduationCap,
-  Wrench, Cpu,
+  Wrench, Cpu, PiggyBank,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -23,6 +23,7 @@ const MAIN = [
   { to: "/app/demos", label: "Demos & Training", icon: GraduationCap, module: "demos" },
   { to: "/app/repairs", label: "Repair Estimates", icon: Wrench, module: "repairs" },
   { to: "/app/processing", label: "Data Processing", icon: Cpu, module: "processing" },
+  { to: "/app/profitability", label: "Profitability", icon: PiggyBank, module: "profitability" },
 ];
 
 const ADMIN = [

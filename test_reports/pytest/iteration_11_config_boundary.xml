@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="2.369" timestamp="2026-08-13T08:21:15.640279+00:00" hostname="agent-env-b4f218a3-2b52-42e1-8710-54ec5984fea2"><testcase classname="tests.test_profitability.TestProfitability" name="test_10_invalid_profit_configuration_is_rejected" time="1.957"><failure message="AssertionError: A valid zero thin-margin threshold must not be replaced by the default&#10;assert {'working_day...': 'net', ...} == {'working_day...': 'net', ...}&#10;  &#10;  Omitting 4 identical items, use -vv to show&#10;  Differing items:&#10;  {'thin_margin_pct': 15.0} != {'thin_margin_pct': 0}&#10;  &#10;  Full diff:&#10;    {...&#10;  &#10;  ...Full output truncated (12 lines hidden), use '-vv' to show">backend/tests/test_profitability.py:596: in test_10_invalid_profit_configuration_is_rejected
+    assert boundary_response.json() == boundary, "A valid zero thin-margin threshold must not be replaced by the default"
+E   AssertionError: A valid zero thin-margin threshold must not be replaced by the default
+E   assert {'working_day...': 'net', ...} == {'working_day...': 'net', ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Differing items:
+E     {'thin_margin_pct': 15.0} != {'thin_margin_pct': 0}
+E     
+E     Full diff:
+E       {...
+E     
+E     ...Full output truncated (12 lines hidden), use '-vv' to show</failure></testcase></testsuite></testsuites>

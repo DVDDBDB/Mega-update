@@ -1,0 +1,55 @@
+{
+  "summary": "Re-verified the iteration 10 profitability fixes through public-URL pytest, live role-scoped AI, five-role Playwright flows, seeded receipt/project trails, correction/reset audit, dashboard ranking, KPI, permissions and CSV export. The requested backend/privacy/validation/audit/receipt/project fixes pass, except a newly covered valid boundary config value is returned incorrectly. The direct-cost Edit button now renders, but clicking it crashes the React page before PATCH can be sent.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/profit/config",
+        "issue": "A valid thin_margin_pct of 0 returns HTTP 200 but is read back as 15.0. conf() uses p.get('thin_margin_pct') or 15, so the allowed zero boundary is replaced by the default."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "DirectCosts edit dialog",
+        "issue": "Clicking edit-cost-DEX-T1UI causes an uncaught React runtime error: 'invoices.map is not a function'. GET /api/documents/invoices returns {items,total,statuses}, but DirectCosts stores the whole response object in invoices and renders invoices.map(...). The page crashes before amount/category can be edited or PATCH can be called.",
+        "selector": "[data-testid^='edit-cost-']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_profitability.py",
+    "/app/test_reports/pytest/iteration_11_results.xml",
+    "/app/test_reports/pytest/iteration_11_config_boundary.xml",
+    "/app/test_reports/seed_iteration_11_ui.py",
+    "/app/test_reports/cleanup_iteration_10.py"
+  ],
+  "action_items": [
+    "In DirectCosts.jsx, normalize the paginated invoice response (for example, setInvoices(r.data.items || [])) before rendering the edit/add dialog, then retest editing amount/category and invoice-profit recalculation through the UI.",
+    "In profit.py conf(), preserve valid numeric zero values instead of using truthiness fallback for thin_margin_pct."
+  ],
+  "critical_code_review_comments": [
+    "DirectCosts.jsx line 40 assigns the paginated document response object to invoices, while line 167 assumes invoices is an array; opening either Add or Edit deterministically crashes the component.",
+    "profit.py conf() uses `float(p.get('thin_margin_pct') or 15)`, which contradicts ConfigIn's ge=0 contract by converting a valid persisted 0 to 15."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_profitability.py",
+    "/app/test_reports/cleanup_iteration_10.py",
+    "/app/test_reports/seed_iteration_11_ui.py",
+    "/app/test_reports/iteration_11.json"
+  ],
+  "success_rate": {
+    "backend": "96% (the 11-test requested suite passed; one added valid zero-boundary assertion failed)",
+    "frontend": "90% (KPI, navigation/denials, ranked trail, receipts, audit, projects and export passed; direct-cost edit crashes)"
+  },
+  "seed_data_creation": "Temporarily created two products, one PO/receipt with freight across both products, one Admin invoice, one direct expense, one processing job and one completed repair job. Cleanup restored exactly 7 invoices, 0 direct costs, 0 overrides, 0 profitability AI caches, all salaries 0, default config, and no marker products/invoices/projects.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Read /app/memory/test_credentials.md; Admin, Accountant, Sales, Telecaller and Service Engineer authenticated successfully.",
+  "context_for_next_testing_agent": "Confirmed fixes: Admin/Accountant share profit-{month}-all AI cache while Sales gets a user key and no foreign invoice findings; Sales expense scope excludes Admin costs while Admin/Accountant see them; negative override and each requested invalid config field return 422; reset audit has from/to/calculated/reason/by/at; Margin renders 32.1% and Sales empty view 0%; Accountant/Sales nav works and Telecaller/Service Engineer are denied; PATCH expense recalculates profit at API level; receipt trail and pf-item click work; Sales correction hint is hidden; completed repair plus processing project render. Retest only the DirectCosts response normalization and thin_margin_pct=0 after fixes. Baseline is restored.",
+  "rca_of_the_issue": "Direct-cost RCA: /documents/invoices is paginated, but DirectCosts treats r.data as an array, causing a fatal render exception as soon as open=true triggers invoice loading. Config RCA: truthiness fallback in conf() cannot distinguish an absent value from the valid numeric value 0."
+}

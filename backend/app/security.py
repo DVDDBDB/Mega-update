@@ -19,6 +19,7 @@ ALL_ACTIONS = ["view", "add", "edit", "delete", "export", "email", "approve", "a
 MODULES = [
     "dashboard", "crm", "customers", "quotations", "proformas", "invoices",
     "purchase_orders", "inventory", "stock_audit", "demos", "repairs", "processing",
+    "profitability",
     "analytics", "staff", "settings",
 ]
 

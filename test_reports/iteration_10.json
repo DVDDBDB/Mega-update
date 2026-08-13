@@ -1,0 +1,121 @@
+{
+  "summary": "Iteration 10 tested the new profitability module through 11 public-URL API/integration tests, live AI, five-role browser flows, mobile layout, CSV export, allocation/audit workflows and regression pages. Core costing, value-weighted receipt freight, direct/demo/employee allocations, revenue settings, dashboard groupings, audit reset, staff salary persistence and regressions work. Four backend tests failed and browser review found two high-impact UI defects plus audit/testability gaps.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/profit/insights",
+        "issue": "AI insight cache key is only profit-{month}. After Admin generates a review, Sales receives that cached company-wide result. Reproduced with Sales receiving findings for INV-0006, INV-0007, INV-0008, INV-0009 and INV-0010 outside Rohan's own invoice set.",
+        "priority": "CRITICAL"
+      },
+      {
+        "endpoint": "GET /api/profit/expenses",
+        "issue": "Sales has profitability:view and can call the endpoint to read every direct expense, including both test costs linked only to Admin-owned invoices. The endpoint applies no invoice/owner scope although the Direct costs tab is hidden.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "POST /api/profit/invoice/{invoice_id}/override",
+        "issue": "Negative corrected costs are accepted with HTTP 200. Setting freight to -100 increases invoice profit and persists an invalid direct cost.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "POST /api/profit/config",
+        "issue": "Invalid settings are accepted with HTTP 200: working_days=-3, hours_per_day=0, unsupported freight/revenue bases and thin_margin_pct=150. These values can produce invalid calculations or silently inconsistent behavior.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "DELETE /api/profit/invoice/{invoice_id}/override/{field}",
+        "issue": "The reset audit entry omits from and calculated values, so the Audit tab renders zero/missing original figures instead of a complete corrected-to-calculated trail."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Profitability KPI Margin card",
+        "issue": "Margin always renders NaN, including months with valid 30.0%/28.6% dashboard margins and the zero-invoice Sales view. Profitability passes a percent string to StatCard, which applies Number(value).",
+        "selector": "[data-testid='kpi-profit-margin']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Sidebar profitability navigation",
+        "issue": "Profitability is nested inside the isAdmin-only Administration block. Accountant and Sales have valid profitability permissions and can load the page by direct URL, but neither sees nav-profitability.",
+        "selector": "[data-testid='nav-profitability']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Direct costs",
+        "issue": "Existing direct costs have no Edit control even though PATCH /profit/expenses/{id} exists and Accountant is expected to edit the module; only Add and (Admin-only) Delete are exposed.",
+        "selector": "[data-testid='direct-costs']",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "Profitability testability and Sales helper text",
+        "issue": "Dashboard Ranked buttons and DirectCosts/ProfitSettings SelectItem options lack data-testid. Sales also sees 'Tap any row ... correct an allocation' although correction controls are correctly hidden.",
+        "selector": "[data-testid^='pf-'] button, [data-testid='cost-category'] + [role='listbox'], [data-testid='ps-freight-basis'], [data-testid='ps-revenue-basis']",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Receipt freight calculation trail",
+        "issue": "The calculation is correct (Rs 500 charges split 25%/75% by product value and rolled into unit cost), but the invoice trail only says 'weighted average of receipts'. It does not expose receipt reference, receipt quantity/rate, product-value weights or the freight/other-charge split, so a user cannot inspect the requested full allocation calculation.",
+        "affected_selectors": ["[data-testid='pt-tab-goods']", "[data-testid='pt-line-freight']"]
+      },
+      {
+        "flow": "Role-scoped AI review",
+        "issue": "The frontend displays the backend's shared cached Admin review to Sales, exposing invoice numbers outside the Sales user's allowed invoice list.",
+        "affected_selectors": ["[data-testid='pf-ai-run']", "[data-testid='pf-ai']"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Profitability filters and Direct cost form",
+        "issues": [
+          "profit-month uses the native browser month picker and cost-date uses the native date picker instead of the shared shadcn calendar component."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_profitability.py",
+    "/app/test_reports/pytest/iteration_10_results.xml",
+    "/app/test_reports/cleanup_iteration_10.py"
+  ],
+  "action_items": [
+    "Scope AI cache keys by user/role or cache only unscoped raw analysis and filter/regenerate per authorised invoice set; never serve Admin findings to Sales.",
+    "Apply invoice ownership scope to /profit/expenses for Sales, or deny that endpoint to view-only roles.",
+    "Add Pydantic constraints/enums for nonnegative override values, working days/hours, margin range, freight_basis and revenue_basis.",
+    "Pass the numeric margin to StatCard or render the formatted percentage without Number('30.0%').",
+    "Render Profitability navigation based on can('profitability','view'), while keeping Analytics/Staff/Settings Admin-only.",
+    "Record from, to, calculated, reason, user and timestamp when resetting an override.",
+    "Expose receipt-level value-weight allocation details in the invoice cost trail and add an Edit action for direct expenses.",
+    "Add stable data-testid attributes to Ranked buttons and SelectItem options, replace native date/month inputs with the shared calendar, and re-run role/privacy/audit tests."
+  ],
+  "critical_code_review_comments": [
+    "profit.py insights() uses key=f'profit-{month}' without user scope and returns cached data before rebuilding with the caller's scoped invoice filter.",
+    "profit.py list_expenses() queries direct_expenses globally after require('profitability','view'); it never applies Sales invoice ownership.",
+    "OverrideIn and ConfigIn are unconstrained floats/strings. OverrideIn accepts negative values and ConfigIn accepts invalid domains.",
+    "Profitability.jsx passes a formatted string such as '30.0%' into StatCard; StatCard calls Number(value), yielding NaN.",
+    "Sidebar.jsx places Profitability in ADMIN and renders the whole array only when isAdmin, ignoring the module permission attached to the item.",
+    "clear_override() pushes only field/to/reason/by/at; the frontend Audit renderer expects h.from and h.calculated.",
+    "ProfitTrail receives only summarized COGS lines, while landed_costs receipt details remain in build().costs and are not returned by the invoice detail endpoint.",
+    "ProfitDashboard projects are built only from processing_jobs; repair/service records are not represented in the Service and drone projects grouping."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_profitability.py",
+    "/app/test_reports/cleanup_iteration_10.py",
+    "/app/test_reports/iteration_10.json"
+  ],
+  "success_rate": {
+    "backend": "63.6% (7/11 focused tests passed; 4 authorization/validation tests failed)",
+    "frontend": "80% (core Admin, AI, CSV, trail/audit, month, mobile, denied-role and regression flows passed; margin KPI and Accountant/Sales navigation failed)"
+  },
+  "seed_data_creation": "Created two temporary products, one PO/GRN with two receipt lines, three temporary invoices, two direct costs, one completed demo with approved expense, salary/config changes and an override. Cleanup removed every test record/cache/override, reset all salaries to 0 and config to defaults, restored counters/stock, and verified exactly 7 invoices, 0 direct costs, 0 overrides, 0 profitability AI caches and no TEST_T1_PROFIT records.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Read /app/memory/test_credentials.md; Admin, Accountant, Sales, Telecaller and Service Engineer all authenticated successfully.",
+  "context_for_next_testing_agent": "Passed backend: seven seeded invoice trails and net-GST revenue; product purchase-cost fallback; exact PO receipt value-weighting with freight/other charges; customer 25%/75% direct-cost allocation including tax; invoice-specific full allocation; approved demo source trail; salary day-rate, engagement and residual spread; working-days and gross/net switches; required correction reason, recalculation and reset; dashboard groups; staff salary persistence; regressions. Passed UI: Admin nav/KPIs/tabs, invoice table/search, CSV, trail, correction refusal/save/audit/reset, settings, live AI groups, month switch, 390px layout and six regression pages. Accountant/Sales direct URL works with correct tab/action restrictions, but their sidebar link is absent. Baseline is restored.",
+  "rca_of_the_issue": "Privacy RCA: AI cache and expense listing are global despite caller-scoped invoice rules. Validation RCA: Pydantic models specify primitive types without ge/le or Literal/enum constraints. Margin RCA: a percent-formatted string is converted to Number by StatCard. Navigation RCA: Profitability is grouped under an isAdmin render gate rather than permission-based navigation. Audit RCA: reset history stores an incomplete schema. Trail RCA: receipt detail is computed but dropped from invoice-detail serialization."
+}

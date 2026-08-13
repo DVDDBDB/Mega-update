@@ -34,7 +34,8 @@ export const StatCard = ({ label, value, icon = "Circle", tone = "neutral", curr
         </span>
       </div>
       <div className="num text-2xl font-bold leading-none text-foreground" data-testid={`${slug}-value`}>
-        {currency ? money(value, true) : Number(value || 0).toLocaleString("en-IN")}
+        {currency ? money(value, true)
+          : typeof value === "number" ? value.toLocaleString("en-IN") : (value ?? 0)}
       </div>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </button>

@@ -159,6 +159,37 @@ Real backend: FastAPI + MongoDB + JWT + bcrypt. Frontend: React, Tailwind, shadc
     and team change; an amber panel names the conflicting session and the person, and saving is still
     allowed with a warning toast.
 
+
+## Service, processing and profitability modules (v7 — Aug 2026)
+46. **Repair Estimates** (`/app/repairs`, `backend/app/routers/repairs.py`) — one record from enquiry to
+    invoice: customer (existing customer or CRM lead) and equipment, model, serial, complaint,
+    inspection, parts from the catalogue, labour and other charges, GST, validity, advance, repair
+    warranty, expected delivery and terms. Statuses Draft → Sent → Approved / Rejected → Repair in
+    Progress → Completed → Invoiced. Professional print view and email (`estimate_html`) with a
+    public approve/reject link (`/estimate/:token`); the engineer can also record the decision.
+    Every edit after Sent needs a reason and becomes a revision. One click raises a real invoice
+    (parts issue stock, labour and other charges are flagged `no_stock`). AI (Gemini) suggests
+    likely faults, parts and labour from past repairs of the same model. Printed/emailed fields are
+    individually switchable.
+47. **Data Processing** (`/app/processing`, `routers/processing.py`) — job per customer/project with
+    engineer, service type, images / GB / sq km, complexity, stages Queued → Data received →
+    Processing → Internal QC → Rework → Delivered, start/pause/resume/finish timer (auto-stops at
+    18:30 IST, resume prompt at next login), manual hour entry, rework rounds, delivery link.
+    Benchmarks are learned from delivered jobs (hours per size unit), efficiency = expected/active ×
+    rework factor × delay factor. Productivity dashboard by engineer, service type, project and month
+    with an AI review and applyable benchmark suggestions.
+48. **Profitability** (`/app/profitability`, `routers/profit.py`) — per invoice: net revenue (before
+    GST) minus weighted-average landed goods cost (built from real receipts, with each receipt's
+    freight spread by value or quantity), freight, customer expenses (manual direct costs plus
+    approved demo expenses), employee cost (salary ÷ 26 working days; days spent at a customer are
+    charged to them and the rest of the month's salary is split across the invoices that person
+    raised) and other direct costs. Full cost trail per figure, admin/accountant corrections with an
+    audit history, dashboard by customer, product, employee, salesperson, service project and month,
+    and an AI review flagging missing costs, odd expenses, thin margins and doubtful allocations.
+    New: Service Engineer role, `monthly_salary` on staff, `direct_expenses`, `profit_overrides`,
+    `repair_jobs`, `processing_jobs` collections. Modules `repairs`, `processing`, `profitability`.
+    Admin accounts: ai.jaineel@gmail.com, jaineel014@gmail.com, web.raybotix@gmail.com.
+
 ## Known limitation
 - SMTP credentials are not configured yet, so every outgoing email is stored in
   **Admin Settings -> Email outbox** instead of being delivered. Adding host/user/password in

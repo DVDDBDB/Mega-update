@@ -19,6 +19,7 @@ import Inventory from "@/pages/Inventory";
 import Demos from "@/pages/demos/Demos";
 import Repairs from "@/pages/repairs/Repairs";
 import Processing from "@/pages/processing/Processing";
+import Profitability from "@/pages/profit/Profitability";
 import DemoFeedback from "@/pages/public/DemoFeedback";
 import RepairApproval from "@/pages/public/RepairApproval";
 import Profile from "@/pages/Profile";
@@ -54,6 +55,7 @@ export default function App() {
                 <Route path="demos" element={<RequireModule module="demos"><Demos /></RequireModule>} />
                 <Route path="repairs" element={<RequireModule module="repairs"><Repairs /></RequireModule>} />
                 <Route path="processing" element={<RequireModule module="processing"><Processing /></RequireModule>} />
+                <Route path="profitability" element={<RequireModule module="profitability"><Profitability /></RequireModule>} />
                 <Route path="profile" element={<Profile />} />
                 <Route path="analytics" element={<RequireAdmin><Analytics /></RequireAdmin>} />
                 <Route path="staff" element={<RequireAdmin><Staff /></RequireAdmin>} />

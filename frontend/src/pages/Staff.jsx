@@ -29,7 +29,8 @@ const genPassword = () => {
 
 const blank = {
   name: "", email: "", phone: "", designation: "", department: "", role: "sales",
-  password: "", permission_overrides: null, monthly_target: 0, active: true, send_credentials: true,
+  password: "", permission_overrides: null, monthly_target: 0, monthly_salary: 0, active: true,
+  send_credentials: true,
 };
 
 export default function Staff() {
@@ -201,6 +202,10 @@ export default function Staff() {
               <Field label="Monthly sales target (INR)" hint="Shown as a progress bar on their dashboard.">
                 <Input type="number" min="0" value={form.monthly_target || 0} data-testid="staff-target"
                   onChange={(e) => setForm({ ...form, monthly_target: Number(e.target.value) })} />
+              </Field>
+              <Field label="Monthly salary (INR)" hint="Used only to work out employee cost per invoice. Visible to admins only.">
+                <Input type="number" min="0" value={form.monthly_salary || 0} data-testid="staff-salary"
+                  onChange={(e) => setForm({ ...form, monthly_salary: Number(e.target.value) })} />
               </Field>
               <Field label="Role">
                 <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>

@@ -22,6 +22,7 @@ class StaffIn(BaseModel):
     password: str = Field(min_length=8)
     permission_overrides: Optional[dict] = None
     monthly_target: Optional[float] = 0
+    monthly_salary: Optional[float] = 0
     active: bool = True
     send_credentials: bool = True
 
@@ -35,6 +36,7 @@ class StaffUpdate(BaseModel):
     active: Optional[bool] = None
     permission_overrides: Optional[dict] = None
     monthly_target: Optional[float] = None
+    monthly_salary: Optional[float] = None
 
 
 @router.get("/staff")
@@ -62,6 +64,7 @@ async def create_staff(body: StaffIn, user: dict = Depends(admin_only)):
         "active": body.active, "verified": True, "avatar": "", "theme": "light",
         "created_at": now_iso(), "last_login": None,
         "monthly_target": body.monthly_target or 0,
+        "monthly_salary": body.monthly_salary or 0,
         "permission_overrides": body.permission_overrides or {},
     }
     await db.users.insert_one(dict(doc))

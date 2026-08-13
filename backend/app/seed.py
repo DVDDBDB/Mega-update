@@ -96,6 +96,7 @@ DEFAULT_SETTINGS = {
         "expense": {"prefix": "EXP", "padding": 4},
         "repair": {"prefix": "EST", "padding": 4},
         "processing_job": {"prefix": "DPJ", "padding": 4},
+        "direct_expense": {"prefix": "DCST", "padding": 4},
     },
     "notifications": {
         "followup_due": True, "overdue_followup": True, "lead_assigned": True,
@@ -125,6 +126,7 @@ DEFAULT_ROLES = [
          "inventory": ["view"],
          "demos": ["view", "add", "edit", "export", "email"],
          "repairs": ["view", "add", "edit", "export", "email"],
+         "profitability": ["view"],
      }},
     {"key": "telecaller", "name": "Telecaller", "system": True, "description": "Can only create leads in CRM and assign them to a salesperson.",
      "permissions": {"dashboard": ["view"], "crm": ["view", "add", "edit", "assign"], "demos": ["view"]}},
@@ -139,6 +141,7 @@ DEFAULT_ROLES = [
          "inventory": ["view", "add", "edit", "export"],
          "stock_audit": ["view", "add", "edit", "export"],
          "demos": ["view", "export"],
+         "profitability": ["view", "add", "edit", "export"],
      }},
     {"key": "engineer", "name": "Service Engineer", "system": True,
      "description": "Repair estimates, service jobs and drone data processing work.",

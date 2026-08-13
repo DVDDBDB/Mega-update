@@ -9,7 +9,7 @@ load_dotenv()
 
 from app.db import ensure_indexes  # noqa: E402
 from app.routers import (  # noqa: E402
-    admin, audits, auth, crm, demos, docs, inventory, processing, repairs, staff,
+    admin, audits, auth, crm, demos, docs, inventory, processing, profit, repairs, staff,
 )
 from app.seed import seed  # noqa: E402
 
@@ -34,6 +34,7 @@ api.include_router(audits.router)
 api.include_router(demos.router)
 api.include_router(repairs.router)
 api.include_router(processing.router)
+api.include_router(profit.router)
 api.include_router(admin.router)
 app.include_router(api)
 
