@@ -94,6 +94,8 @@ DEFAULT_SETTINGS = {
         "audit": {"prefix": "AUD", "padding": 4},
         "demo": {"prefix": "DEMO", "padding": 4},
         "expense": {"prefix": "EXP", "padding": 4},
+        "repair": {"prefix": "EST", "padding": 4},
+        "processing_job": {"prefix": "DPJ", "padding": 4},
     },
     "notifications": {
         "followup_due": True, "overdue_followup": True, "lead_assigned": True,
@@ -122,6 +124,7 @@ DEFAULT_ROLES = [
          "purchase_orders": ["view", "add", "edit", "export", "email"],
          "inventory": ["view"],
          "demos": ["view", "add", "edit", "export", "email"],
+         "repairs": ["view", "add", "edit", "export", "email"],
      }},
     {"key": "telecaller", "name": "Telecaller", "system": True, "description": "Can only create leads in CRM and assign them to a salesperson.",
      "permissions": {"dashboard": ["view"], "crm": ["view", "add", "edit", "assign"], "demos": ["view"]}},
@@ -137,11 +140,23 @@ DEFAULT_ROLES = [
          "stock_audit": ["view", "add", "edit", "export"],
          "demos": ["view", "export"],
      }},
+    {"key": "engineer", "name": "Service Engineer", "system": True,
+     "description": "Repair estimates, service jobs and drone data processing work.",
+     "permissions": {
+         "dashboard": ["view"],
+         "customers": ["view"],
+         "crm": ["view"],
+         "inventory": ["view"],
+         "repairs": ["view", "add", "edit", "export", "email"],
+         "processing": ["view", "add", "edit", "export"],
+         "demos": ["view"],
+     }},
     {"key": "staff", "name": "Other Staff", "system": False, "description": "General staff with read access to operational modules.",
      "permissions": {"dashboard": ["view"], "crm": ["view"], "customers": ["view"], "inventory": ["view", "add", "edit"]}},
 ]
 
 ACCOUNTANT = ("Meghna Shah", "accounts@megatronixvision.com", "accountant", "Accountant", "Accounts", "+91 98795 11224")
+ENGINEER = ("Aakash Verma", "service@megatronixvision.com", "engineer", "Service Engineer", "Service", "+91 98795 11225")
 
 STAFF = [
     ("Rohan Mehta", "rohan.sales@megatronixvision.com", "sales", "Senior Sales Executive", "Sales", "+91 98795 11220"),
@@ -186,6 +201,11 @@ async def seed():
     existing = await db.settings.find_one({"_id": "app"})
     if not existing:
         await db.settings.insert_one(dict(DEFAULT_SETTINGS))
+    else:
+        num = existing.get("numbering") or {}
+        add = {f"numbering.{k}": v for k, v in DEFAULT_SETTINGS["numbering"].items() if k not in num}
+        if add:
+            await db.settings.update_one({"_id": "app"}, {"$set": add})
 
     for r in DEFAULT_ROLES:
         await db.roles.update_one({"key": r["key"]}, {"$setOnInsert": r}, upsert=True)
@@ -225,6 +245,27 @@ async def seed():
             "active": True, "verified": True, "avatar": "", "theme": "light",
             "created_at": now_iso(), "last_login": None, "permission_overrides": {},
         })
+
+    if not await db.users.find_one({"email": ENGINEER[1]}):
+        name, email, role, desig, dept, phone = ENGINEER
+        await db.users.insert_one({
+            "id": new_id(), "name": name, "email": email,
+            "password": hash_password("Staff@123"), "role": role,
+            "designation": desig, "department": dept, "phone": phone,
+            "active": True, "verified": True, "avatar": "", "theme": "light",
+            "created_at": now_iso(), "last_login": None, "permission_overrides": {},
+        })
+
+    for name, email in (("Jaineel Patel", "jaineel014@gmail.com"),
+                        ("Raybotix Web", "web.raybotix@gmail.com")):
+        if not await db.users.find_one({"email": email}):
+            await db.users.insert_one({
+                "id": new_id(), "name": name, "email": email,
+                "password": hash_password("Admin@123"), "role": "admin",
+                "designation": "Administrator", "department": "Management", "phone": "",
+                "active": True, "verified": True, "avatar": "", "theme": "light",
+                "created_at": now_iso(), "last_login": None, "permission_overrides": {},
+            })
 
     if await db.products.count_documents({}) == 0:
         for cat in ["Hard Cases", "Drones", "Accessories", "Other Products"]:

@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 9 re-verified only the six previously reported defects plus one focused lifecycle regression. All 8 public-URL API/integration tests passed, and browser verification passed for exact emailed repair/demo links in fresh unauthenticated contexts, revision form enforcement, print-field parity, new test IDs, repeated dialog/sheet closing without the dev overlay, repair AI, processing timer/rework/delivery, and dashboard AI review.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration9_service_fixes.py",
+    "/app/test_reports/pytest/iteration_9_results.xml",
+    "/app/test_reports/cleanup_iteration_9.py"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "All six targeted implementation changes are present and behaved as intended. Optional hardening: public_base currently trusts any X-App-Origin beginning with 'http'; parsing it as an origin and allowlisting deployed frontend origins would prevent arbitrary external hosts from being embedded by non-browser API callers."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration9_service_fixes.py",
+    "/app/test_reports/cleanup_iteration_9.py",
+    "/app/test_reports/iteration_9.json"
+  ],
+  "success_rate": {
+    "backend": "100% (8/8 focused tests passed)",
+    "frontend": "100% (all targeted browser checks passed after correcting two test-script locator/filter assumptions)"
+  },
+  "seed_data_creation": "Created temporary EST-0001, DPJ-0001, DEMO-0042 and API lifecycle records for repair, processing, feedback, outbox, notifications and analytics checks. Cleanup removed every created repair/processing/demo/outbox/notification/activity artifact, restored counters, and verified 0 repairs, 0 processing jobs, 7 baseline invoices, no negative stock and no TEST_T1_ITER9 residue.",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Read /app/memory/test_credentials.md; Admin and Service Engineer authenticated successfully.",
+  "context_for_next_testing_agent": "FIX 1/1b passed: exact links copied from repair email HTML/outbox and demo feedback outbox used https://erp-crm-megatronix.preview.emergentagent.com, loaded in fresh no-login browser contexts, and accepted approval/feedback. FIX 2 passed: API returned 400 for blank Sent revision reason, UI stayed open with the validation toast, and a valid reason produced Rev 1 on Revisions. FIX 3 passed at exactly 18:30 Asia/Kolkata (13:00 UTC), 3600 seconds from a 17:30 IST start, auto_stopped=true and pending-resume listed it. FIX 4 passed at 70% for the penalised job, KPI, engineer, type and month. FIX 5 passed enabled and disabled across email HTML, public page and internal estimate. FIX 6 passed for nav IDs, option-<value>, GST/remove/AI-dismiss IDs, and repeated repair dialog/processing dialog+sheet closes with no ResizeObserver console error or dev overlay. Regression passed for live repair AI, email/public approval/completion/invoice no-stock behavior, processing start/pause/rework/delivery and dashboard AI review.",
+  "rca_of_the_issue": "The iteration 8 defects are resolved by propagating the browser origin through X-App-Origin/public_base, enforcing non-Draft revision reasons in both layers, converting the cutoff through ZoneInfo('Asia/Kolkata'), averaging each job's already-penalised score in analytics groups, serializing/rendering notes-inspection-bank consistently, and suppressing only the known ResizeObserver loop while exposing stable test IDs. No unresolved functional RCA remains from this re-verification."
+}

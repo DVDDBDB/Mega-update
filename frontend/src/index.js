@@ -15,6 +15,16 @@ const queryClient = new QueryClient({
 });
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
+
+// Radix dialogs trigger a harmless ResizeObserver loop notice that the dev overlay
+// turns into a full-screen error; swallow only that message.
+window.addEventListener("error", (e) => {
+  if (String(e.message || "").includes("ResizeObserver loop")) {
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }
+});
+
 root.render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>

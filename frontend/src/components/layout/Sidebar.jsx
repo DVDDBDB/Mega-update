@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, UserCheck, FileText, FileCheck2, ReceiptIndianRupee,
   Truck, Boxes, BarChart3, UserCog, Settings, LogOut, User, X, ShieldCheck, Wallet, GraduationCap,
+  Wrench, Cpu,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -20,6 +21,8 @@ const MAIN = [
   { to: "/app/purchase-orders", label: "Purchase Orders", icon: Truck, module: "purchase_orders" },
   { to: "/app/inventory", label: "Inventory", icon: Boxes, module: "inventory" },
   { to: "/app/demos", label: "Demos & Training", icon: GraduationCap, module: "demos" },
+  { to: "/app/repairs", label: "Repair Estimates", icon: Wrench, module: "repairs" },
+  { to: "/app/processing", label: "Data Processing", icon: Cpu, module: "processing" },
 ];
 
 const ADMIN = [
@@ -32,6 +35,7 @@ const Item = ({ to, label, icon: Icon, onNavigate }) => (
   <NavLink
     to={to}
     onClick={onNavigate}
+    data-testid={`nav-${to.split("/").pop()}`}
     className={({ isActive }) =>
       cn(
         "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",

@@ -96,7 +96,7 @@ async def stock_out_for_invoice(user: dict, invoice: dict) -> dict:
     for it in invoice.get("items") or []:
         qty = float(it.get("qty") or 0)
         name = (it.get("name") or "").strip()
-        if qty <= 0 or not name:
+        if qty <= 0 or not name or it.get("no_stock"):
             continue
         product = await find_product(it.get("product_id") or "", name)
         if not product:

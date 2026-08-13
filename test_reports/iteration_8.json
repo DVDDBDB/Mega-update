@@ -1,0 +1,119 @@
+{
+  "summary": "Iteration 8 exercised both new service modules through 16 focused public-URL API tests, end-to-end Playwright flows, four roles, AI calls, stock/invoice integration, mobile layout and cleanup. Core create/calculate, AI suggestions, direct public approval API, repair execution/invoicing, processing timer/rework/delivery, role scoping and regressions passed. Six backend assertions and several frontend checks exposed critical gaps: emailed approval links use an unreachable internal host, revision reasons are not enforced, auto-stop uses UTC instead of India time, dashboard aggregate efficiency drops rework/late penalties, enabled notes/bank fields are omitted, and development runtime overlays can block the UI.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/repairs/{id}/email-preview",
+        "issue": "The approve/reject URL is built from request.base_url and resolves to http://erp-crm-megatronix.cluster-5.preview.emergentcf.cloud/estimate/... instead of the public frontend origin. Opening the exact emailed link returned a raw 403, so customers cannot approve from the email.",
+        "priority": "CRITICAL"
+      },
+      {
+        "endpoint": "PATCH /api/repairs/{id}",
+        "issue": "A Sent estimate accepts revision_reason='' with HTTP 200, increments the revision and records the fallback 'Estimate revised'. The required reason is not enforced by API or UI.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "GET /api/processing/pending-resume",
+        "issue": "Auto-stop computes 18:30 in the container timezone (UTC). A timer started at 17:30 IST was closed at 18:30 UTC/00:00 IST, recording 6.5 hours instead of stopping at 18:30 IST after 1 hour.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "GET /api/processing/analytics",
+        "issue": "Engineer/type/month aggregate efficiency is recomputed as 100 * expected/active and omits the documented rework and delay factors. The same one-job dataset returned per-job/overall efficiency 79% but engineer efficiency 100%.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "GET /api/repairs/{id}/email-preview; GET /api/public/repair-estimate/{token}",
+        "issue": "Enabled print fields are incomplete: email HTML omits customer notes and bank details, while the public payload omits notes and bank. RepairApproval also never renders inspection, notes or bank, despite these being selectable PRINT_FIELDS.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "RepairForm and ProcessingDetail close animations",
+        "issue": "Closing the repair dialog or processing sheet repeatedly raised 'ResizeObserver loop completed with undelivered notifications'. The webpack runtime-error iframe covered the application and intercepted subsequent clicks until reload; reproduced in both modules.",
+        "selector": "#webpack-dev-server-client-overlay, [data-testid='rf-cancel'], [data-testid='pd-close']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "RepairForm revision reason",
+        "issue": "The field is visually labelled required but has no required validation. Clicking Save with a blank reason successfully created Rev 1 and showed 'Saved as a new revision'.",
+        "selector": "[data-testid='rf-revision-reason'], [data-testid='rf-save']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "New service-module testability",
+        "issue": "Interactive controls missing data-testid include both sidebar module links; every SelectItem option under repair/processing filters and forms; repair part/labour/other GST inputs; AI Dismiss; labour/other remove buttons; and processing stage options.",
+        "selector": "a[href='/app/repairs'], a[href='/app/processing'], [role='option'], input[placeholder='GST'], button:has-text('Dismiss')",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Estimate email to public customer decision",
+        "issue": "Preview and outbox creation work and status changes Draft -> Sent, but the generated customer URL points to an internal cluster host and returns 403. Direct access through the correct public /estimate/<token> route works and blocks a second decision.",
+        "affected_selectors": ["[data-testid='rd-email']", "[data-testid='rd-mail-body']", "[data-testid='rd-mail-send']"]
+      },
+      {
+        "flow": "Printed-field parity",
+        "issue": "Serial, advance and terms toggles worked in the internal estimate, email HTML and public UI. However enabled inspection/notes/bank do not have parity across email and public approval views.",
+        "affected_selectors": ["[data-testid='rd-fields']", "[data-testid='rd-field-notes']", "[data-testid='rd-field-bank']", "[data-testid='est-card']"]
+      },
+      {
+        "flow": "Processing productivity dashboard",
+        "issue": "The dashboard renders every requested section, but engineer/service/month efficiency displays raw expected-vs-active efficiency rather than the penalized score claimed by the on-screen formula.",
+        "affected_selectors": ["[data-testid='proc-tab-dashboard']", "[data-testid='pdash-engineers']", "[data-testid='pdash-types']", "[data-testid='pdash-trend']"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Repair and Processing create/edit dialogs",
+        "issues": [
+          "Expected delivery, validity and due-date fields use native browser input[type=date] pickers instead of the application's shadcn calendar component, producing platform-dependent behavior and styling."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_services_modules.py",
+    "/app/test_reports/pytest/iteration_8_results.xml",
+    "/app/test_reports/iteration_8_ui_test.py"
+  ],
+  "action_items": [
+    "Generate approval links from a configured public frontend origin (environment variable) or correctly trusted forwarded host/proto; never use the internal request base URL.",
+    "Reject non-Draft estimate updates without a non-blank revision_reason in both FastAPI and RepairForm validation.",
+    "Use an explicit business timezone such as ZoneInfo('Asia/Kolkata') for the 18:30 cutoff and add a cross-midnight regression test.",
+    "Aggregate penalized per-job efficiency (including rework and delay) for engineer/type/month dashboard rows instead of recomputing raw expected/active percentages.",
+    "Make estimate_html and the public endpoint/view render every enabled PRINT_FIELDS member, especially inspection, notes and bank.",
+    "Resolve or suppress the known ResizeObserver error at the source so the development runtime overlay cannot block interactions after dialogs/sheets close.",
+    "Add data-testid attributes to the listed interactive options/inputs/buttons and replace native date inputs with the shared calendar component.",
+    "Re-run the API and complete browser lifecycle suites after fixes."
+  ],
+  "critical_code_review_comments": [
+    "repairs.py email_preview derives a customer-facing URL from Request.base_url; behind ingress this is the internal cluster host. Public URLs must come from environment configuration or validated forwarded headers.",
+    "repairs.py update_repair uses reason or 'Estimate revised' instead of rejecting a blank reason when old.status != 'Draft'; RepairForm also omits the HTML required attribute and submit-time check.",
+    "processing.py settle calls start.astimezone() without an explicit zone; the container is UTC, so DAY_END 18:30 is not the company's India cutoff.",
+    "processing.py analytics.finish ignores each job's score and penalties, contradicting score(), the dashboard KPI and the displayed formula.",
+    "repairs.py estimate_html never renders notes/bank, public_estimate excludes notes/bank from keep, and RepairApproval does not render inspection/notes/bank.",
+    "RepairForm/ProcessingForm use native type=date inputs, and many new SelectItem/line-row controls do not expose stable data-testid selectors."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_services_modules.py",
+    "/app/test_reports/iteration_8_ui_test.py",
+    "/app/test_reports/cleanup_iteration_8.py",
+    "/app/test_reports/iteration_8.json"
+  ],
+  "success_rate": {
+    "backend": "62.5% (10/16 focused tests passed)",
+    "frontend": "82% (core repair, processing, role and mobile flows passed; public-email link, revision enforcement and overlay flows failed)"
+  },
+  "seed_data_creation": "Created temporary API repair/processing/invoice/stock/outbox/notification data plus UI EST-0002, DPJ-0001 and INV-0015. Cleanup removed all T1-created records, restored inventory and counters, and removed cached test AI insights. One non-marker EST-0001 for Divya Menon ('Hello') appeared concurrently and was intentionally preserved; final T1 verification showed that record and zero processing jobs.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Admin, Service Engineer, Sales and Telecaller credentials were read from /app/memory/test_credentials.md and all authenticated successfully.",
+  "context_for_next_testing_agent": "Passed: admin create with CRM contact and catalogue/labour/other lines; exact totals and persistence; live Gemini repair suggestion plus editable applied rows; email preview/outbox and Draft->Sent; direct public API approval and duplicate block; manual approve/start/complete timeline; invoice conversion with advance and stock only for catalogue part; normal invoice stock regression; processing benchmark calculation, start/pause/resume/finish/manual session list, rework penalty/notification, delivery/link/late days; dashboard sections and live AI commentary; Engineer/Sales/Telecaller UI/API scoping; Demos/Customers/Inventory regression; 390px layout. The emailed link itself is broken. Browser runs also reproduced a blocking ResizeObserver development overlay after closing dialogs/sheets. The standalone UI artifact needs the browser-automation runtime because this container lacks a local Playwright Chromium binary.",
+  "rca_of_the_issue": "Email RCA: request.base_url reflects the internal ingress upstream, not the public React origin. Revision RCA: both layers treat a blank reason as optional and backend substitutes a fallback. Timer RCA: astimezone() uses container UTC. Analytics RCA: aggregate finish() bypasses score() penalties. Field RCA: PRINT_FIELDS declares notes/bank but serializers and renderers implement only a subset. Overlay RCA: animated Radix dialog/sheet reflow emits a ResizeObserver window error that CRA's development overlay treats as fatal and places above the UI."
+}

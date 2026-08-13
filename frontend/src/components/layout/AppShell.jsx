@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { CommandPalette } from "./CommandPalette";
+import { ResumeTimerPrompt } from "@/components/common/ResumeTimerPrompt";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 
 export const AppShell = () => {
@@ -55,6 +56,7 @@ export const AppShell = () => {
       </div>
 
       <CommandPalette open={palette} onOpenChange={setPalette} />
+      <ResumeTimerPrompt />
     </div>
   );
 };

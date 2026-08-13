@@ -11,7 +11,7 @@ from ..db import db, next_number
 from ..emailer import send_email
 from ..ocr import read_expense_bill
 from ..security import admin_only, new_id, now_iso, require
-from ..utils import admin_ids, clean, diff, log, notify
+from ..utils import admin_ids, clean, diff, log, notify, public_base
 
 router = APIRouter(tags=["demos"])
 
@@ -643,7 +643,7 @@ async def complete_demo(did: str, body: CompleteIn, request: Request,
     mail = None
     if body.request_feedback and doc.get("contact_email"):
         co = await company()
-        base = str(request.base_url).rstrip("/")
+        base = public_base(request)
         link = f"{base}/feedback/{doc['feedback_token']}"
         mail = await send_email(
             [doc["contact_email"]],

@@ -18,7 +18,8 @@ bearer = HTTPBearer(auto_error=False)
 ALL_ACTIONS = ["view", "add", "edit", "delete", "export", "email", "approve", "assign", "reassign"]
 MODULES = [
     "dashboard", "crm", "customers", "quotations", "proformas", "invoices",
-    "purchase_orders", "inventory", "stock_audit", "demos", "analytics", "staff", "settings",
+    "purchase_orders", "inventory", "stock_audit", "demos", "repairs", "processing",
+    "analytics", "staff", "settings",
 ]
 
 

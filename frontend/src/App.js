@@ -17,7 +17,10 @@ import Documents from "@/pages/documents/Documents";
 import Receivables from "@/pages/Receivables";
 import Inventory from "@/pages/Inventory";
 import Demos from "@/pages/demos/Demos";
+import Repairs from "@/pages/repairs/Repairs";
+import Processing from "@/pages/processing/Processing";
 import DemoFeedback from "@/pages/public/DemoFeedback";
+import RepairApproval from "@/pages/public/RepairApproval";
 import Profile from "@/pages/Profile";
 import Analytics from "@/pages/Analytics";
 import Staff from "@/pages/Staff";
@@ -35,6 +38,7 @@ export default function App() {
               <Route path="/signup" element={<Signup />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/feedback/:token" element={<DemoFeedback />} />
+              <Route path="/estimate/:token" element={<RepairApproval />} />
 
               <Route path="/app" element={<AppShell />}>
                 <Route index element={<Navigate to="/app/dashboard" replace />} />
@@ -48,6 +52,8 @@ export default function App() {
                 <Route path="purchase-orders" element={<RequireModule module="purchase_orders"><Documents kind="purchase-orders" /></RequireModule>} />
                 <Route path="inventory" element={<RequireModule module="inventory"><Inventory /></RequireModule>} />
                 <Route path="demos" element={<RequireModule module="demos"><Demos /></RequireModule>} />
+                <Route path="repairs" element={<RequireModule module="repairs"><Repairs /></RequireModule>} />
+                <Route path="processing" element={<RequireModule module="processing"><Processing /></RequireModule>} />
                 <Route path="profile" element={<Profile />} />
                 <Route path="analytics" element={<RequireAdmin><Analytics /></RequireAdmin>} />
                 <Route path="staff" element={<RequireAdmin><Staff /></RequireAdmin>} />

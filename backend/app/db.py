@@ -31,3 +31,7 @@ async def ensure_indexes():
     await db.demos.create_index("feedback_token")
     await db.demo_expenses.create_index("demo_id")
     await db.demo_bills.create_index("expires_at", expireAfterSeconds=0)
+    await db.repair_jobs.create_index("number")
+    await db.repair_jobs.create_index("approval_token")
+    await db.processing_jobs.create_index("number")
+    await db.processing_jobs.create_index("engineer_id")

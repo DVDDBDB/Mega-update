@@ -36,6 +36,18 @@ async def admin_ids():
     return [u["id"] async for u in db.users.find({"role": "admin"}, {"id": 1})]
 
 
+def public_base(request) -> str:
+    """Where the customer's browser can reach this app: the calling app's own origin."""
+    origin = (request.headers.get("x-app-origin") or "").strip().rstrip("/")
+    if origin.startswith("http"):
+        return origin
+    fwd_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    proto = request.headers.get("x-forwarded-proto") or "https"
+    if fwd_host:
+        return f"{proto}://{fwd_host.split(',')[0].strip()}"
+    return str(request.base_url).rstrip("/")
+
+
 def clean(d: dict) -> dict:
     d = dict(d or {})
     d.pop("_id", None)

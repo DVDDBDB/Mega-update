@@ -8,7 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 load_dotenv()
 
 from app.db import ensure_indexes  # noqa: E402
-from app.routers import admin, audits, auth, crm, demos, docs, inventory, staff  # noqa: E402
+from app.routers import (  # noqa: E402
+    admin, audits, auth, crm, demos, docs, inventory, processing, repairs, staff,
+)
 from app.seed import seed  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
@@ -30,6 +32,8 @@ api.include_router(docs.router)
 api.include_router(inventory.router)
 api.include_router(audits.router)
 api.include_router(demos.router)
+api.include_router(repairs.router)
+api.include_router(processing.router)
 api.include_router(admin.router)
 app.include_router(api)
 

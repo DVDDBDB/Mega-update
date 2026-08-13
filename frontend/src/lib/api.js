@@ -7,6 +7,7 @@ export const api = axios.create({ baseURL: `${BASE}/api` });
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("mv_token") || sessionStorage.getItem("mv_token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  config.headers["X-App-Origin"] = window.location.origin;
   return config;
 });
 
