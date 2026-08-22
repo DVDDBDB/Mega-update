@@ -23,7 +23,7 @@ const blank = {
 };
 
 export const LeadForm = ({ open, onOpenChange, lead, onSaved }) => {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, can } = useAuth();
   const [form, setForm] = useState(blank);
   const [products, setProducts] = useState([]);
   const [staff, setStaff] = useState([]);
@@ -76,7 +76,9 @@ export const LeadForm = ({ open, onOpenChange, lead, onSaved }) => {
     } finally { setBusy(false); }
   };
 
-  const canAssign = isAdmin || user?.role === "telecaller";
+  // anyone who can work on leads may pick the salesperson while creating one;
+  // reassigning an already assigned lead stays with the admin (enforced by the API too)
+  const canAssign = isAdmin || can("crm", "edit");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

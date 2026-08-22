@@ -62,9 +62,14 @@ export const LeadDetail = ({ leadId, open, onOpenChange, onChanged, onEdit }) =>
   };
 
   useEffect(() => { if (open) load(); /* eslint-disable-next-line */ }, [leadId, open]);
-  useEffect(() => { if (open && isAdmin) api.get("/staff/assignable").then((r) => setStaff(r.data)).catch(() => {}); }, [open, isAdmin]);
 
   const lead = data?.lead;
+  // first assignment is open to anyone who can work on leads; reassigning stays admin only
+  const canAssign = isAdmin || (can("crm", "edit") && !!lead && !lead.assigned_to);
+
+  useEffect(() => {
+    if (open && canAssign) api.get("/staff/assignable").then((r) => setStaff(r.data)).catch(() => {});
+  }, [open, canAssign]);
 
   const timeline = useMemo(() => {
     if (!data) return [];
@@ -232,8 +237,8 @@ export const LeadDetail = ({ leadId, open, onOpenChange, onChanged, onEdit }) =>
                       <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                     </Select>
                   </Field>
-                  {isAdmin && (
-                    <Field label={lead.assigned_to ? "Reassign to" : "Assign to"}>
+                  {canAssign && (
+                    <Field label={lead.assigned_to ? "Reassign to" : "Assign to salesperson"}>
                       <div className="flex gap-2">
                         <Select value={assignTo} onValueChange={setAssignTo}>
                           <SelectTrigger data-testid="lead-assign-select"><SelectValue placeholder="Select salesperson" /></SelectTrigger>

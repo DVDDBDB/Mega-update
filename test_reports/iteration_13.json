@@ -1,0 +1,46 @@
+{
+  "summary": "Frontend-only verification of the 'Assign to Salesperson not showing for Salespersons/Telecallers' fix, driven through the real UI on the public URL for all three roles (Sales rohan.sales, Telecaller nikhil.tele, Admin ai.jaineel), plus API cross-checks for reassignment permissions. The reported bug is FIXED for lead creation and for unassigned leads that the user can see: the 'Assign to salesperson' field now renders for Sales and Telecaller in New lead (data-testid lead-assign) and the lead-assign-select block renders on unassigned lead detail. Admin behaviour and CRM regressions (create/edit/list/pipeline/convert) are intact. Two gaps remain: (1) Telecallers/Salespeople still cannot reach the 2 pre-existing UNASSIGNED leads (created by Admin) at all - GET returns 404 due to lead_scope - so the originally reported 'Lead section' scenario is still unreachable for them; (2) right after a non-admin hands a lead to someone else, the detail sheet reload 404s and shows a red 'Lead not found or you do not have access to it' error toast next to the success toast.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/leads and /api/leads/{id} (lead_scope)", "issue": "Telecaller scope is {created_by: self AND (unassigned OR assigned to self)}; Sales scope is {assigned_to self OR created_by self}. Neither role can see leads created by Admin that are still unassigned - LEAD-0024 and LEAD-0025 return 404 for both rohan.sales and nikhil.tele, and the telecaller CRM list renders 'No leads yet'. So the assign control can never be used on those leads, which is most likely what the user reported."},
+      {"endpoint": "POST /api/leads/{id}/assign", "issue": "Telecaller reassigning an already-assigned lead gets 404 'Lead not found or you do not have access to it' instead of the 403 'Only an administrator can reassign a lead.' returned to Sales. Correctly blocked, but the status/message is inconsistent."},
+      {"endpoint": "GET /api/staff/assignable", "issue": "Returns two entries with the identical display name 'Jaineel Patel' (two admin accounts), so the assign dropdown shows an ambiguous duplicate option. Consider appending role/email."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LeadDetail (non-admin hand-off)", "issue": "After a Telecaller assigns their unassigned lead to another salesperson the assign succeeds ('Lead assignment updated') but load() immediately re-fetches the lead, gets 404 and shows a red error toast 'Lead not found or you do not have access to it.' while the sheet closes. Looks like a failure to the user.", "selector": "[data-testid=\"lead-assign-select\"] -> sibling submit button", "priority": "MEDIUM"},
+      {"component": "LeadDetail assign submit button", "issue": "The Repeat/submit button next to lead-assign-select has no data-testid (had to be located via xpath sibling).", "selector": "xpath=//*[@data-testid='lead-assign-select']/following-sibling::button", "priority": "LOW"},
+      {"component": "LeadDetail -> Edit", "issue": "Saving an edit launched from inside the detail sheet closes the sheet instead of returning to the (refreshed) detail view.", "selector": "button:has-text('Edit')", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/test_reports/iteration_13_api_checks.py",
+    "/app/test_reports/iteration_13_cleanup.py"
+  ],
+  "action_items": [
+    "Decide the intended visibility rule: if Telecallers/Salespeople are meant to pick up unassigned leads, widen lead_scope so unassigned leads (assigned_to empty) are visible to users with crm edit permission, otherwise the assign field they now see can never be applied to the 2 existing unassigned leads (LEAD-0024/0025 -> 404).",
+    "In LeadDetail.doAssign, when the current user loses access after handing the lead over (404 on reload), close the sheet with an informational toast (e.g. 'Lead handed over to <name>') instead of the red 'Lead not found or you do not have access to it.' error.",
+    "Return 403 with the 'Only an administrator can reassign a lead.' message for telecallers too, rather than 404, for consistent messaging.",
+    "Add data-testid to the assign submit button in LeadDetail and disambiguate duplicate names in /staff/assignable."
+  ],
+  "critical_code_review_comments": [
+    "LeadDetail.jsx line 68: canAssign correctly gates first-assignment vs reassignment, but the component does not handle the post-assign loss of visibility, producing a false-negative error toast.",
+    "crm.py lead_scope() couples 'can work on a lead' with 'created it', which contradicts the new UI affordance that any crm-edit user may make the first assignment."
+  ],
+  "updated_files": [
+    "/app/test_reports/iteration_13_api_checks.py",
+    "/app/test_reports/iteration_13_cleanup.py",
+    "/app/test_reports/iteration_13.json"
+  ],
+  "success_rate": {"backend": "not in scope (only permission cross-checks run: 4/4 as expected)", "frontend": "5 of 6 requested scenarios fully verified (83%); the 'telecaller opens a pre-existing unassigned lead' scenario is blocked by lead visibility scope"},
+  "seed_data_creation": "Created 4 temporary leads (LEAD-0036..0039, all prefixed TEST_T1) via the UI, one of which was converted to CUST-0012. All 4 leads deleted, lead counter restored to 35 and customer counter to 11. Verified final state: 25 leads in DB, 2 unassigned, 0 TEST_T1 records, quotation 13 / invoice 7 / proforma 10 counters untouched.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Read from /app/memory/test_credentials.md; admin, sales and telecaller logins all worked.",
+  "context_for_next_testing_agent": "Verified in UI: Sales New lead shows lead-assign (options: Jaineel Patel, Rohan Mehta, Ayesha Khan, Jaineel Patel, Raybotix Web) and saving assigned the lead to Ayesha Khan; Telecaller New lead also shows the field and created LEAD-0037 assigned to Rohan Mehta (timeline 'Assigned to Rohan Mehta' seen from admin); Telecaller and Sales both see the 'Assign to salesperson' label + lead-assign-select on an UNASSIGNED lead they created and the assign call succeeds; no assign/reassign control appears for non-admins on already-assigned leads; API: sales reassign -> 403, telecaller -> 404, admin -> 200 with timeline 'Reassigned to Ayesha Khan'. Regressions passing: lead edit (assign field correctly hidden while editing), leads list, pipeline (7 columns), convert to customer (appears in Customers). The reassign submit button must be located with xpath sibling of lead-assign-select.",
+  "rca_of_the_issue": "Original bug is fixed at the permission-gate level in LeadForm.jsx (canAssign = isAdmin || can('crm','edit')) and LeadDetail.jsx (canAssign includes crm-edit users while lead.assigned_to is empty). The residual complaint risk is in the backend: crm.py lead_scope() restricts telecallers to leads they created and salespeople to leads assigned to/created by them, so admin-created unassigned leads are invisible (404) to both roles and the new assign control can never be shown for them. Additionally doAssign() reloads the lead after a hand-off; the reload 404s once the user is out of scope, surfacing a misleading error toast."
+}
